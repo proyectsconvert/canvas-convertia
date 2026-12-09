@@ -1,0 +1,22 @@
+- Signed-in pages live under src/routes/_authenticated/ (client-only gate) and read data with the browser client so database access rules decide visibility; never hide data only in the UI.
+- Shared Campus data queries live in src/lib/campus.ts; reuse them instead of ad-hoc fetches.
+- Quiz grading and certificates happen only in the database function submit_quiz; answer keys live in a separate editor-only table so learners never receive correct answers.
+- Per-person learning metrics come from personStats in src/lib/campus.ts (Dashboard and Reportes share it).
+- Roles live in the roles table (enum values added via create_role); every tab has a tab_* permission checked by requirePerm in the route beforeLoad and by the nav, and user management uses manage_users/delete_users.
+- Account creation/editing of other users goes through server functions in src/lib/users.functions.ts (admin check first, then privileged client); role/campaign access always via set_user_access as the caller.
+- Query errors throw (must() in campus.ts) so pages show the per-route RouteError with Reintentar; the QueryClient caches 2 min to keep tab switches instant.
+- The active campaign selector lives in src/lib/active-campaign.ts (localStorage); campaign-scoped lists filter with matchesCampaign.
+- Certificate designs use structured JSON text elements and one shared SVG renderer for previews and PDF export; never execute user-provided markup.
+- Certificate issuance stays in submit_quiz; a database trigger snapshots the selected design and recipient/course details at issuance so later edits never alter awarded certificates.
+- Tenant boundaries use tenant_id plus restrictive RLS fences; campaign membership is required even for tenant admins, while super_admin is the explicit cross-account exception.
+- Institution identity is sanitized structured data shared by the certificate renderer; embedded raster logos keep issued designs and PDF output self-contained.
+- AI generation uses request-scoped AI SDK Responses helpers, strict structured outputs and durable access blocks; source documents are read as the caller, never as admin.
+- Course authoring uses ordered stages and guided source/context intake; content changes preserve existing learning IDs through a transactional database save.
+- Generated certificate blocks are normalized into safe content/signature bands before editing so the fixed details and verification labels remain unobstructed.
+- Course templates are courses with is_template=true (hidden from learners by can_see_course); clone_course copies structure transactionally so templates and courses share one editor.
+- Certificate signatures live in certificate_signatures (PNG data URLs, signer name/role stamped by trigger); participants must sign before download and responsables need sign_certificates.
+- Campaign route stages come from global campaign_modules; per-campaign title/description overrides live in campaign_stage_texts (editors with campaign access).
+- Campaign routes live in campaign_routes/campaign_stages/campaign_stage_courses and change only through save_campaign_route (versioned, archives instead of deleting) so links stay inside one campaign/account.
+- Role permissions resolve as account override (tenant_role_permissions) over the global template; changes only via set_tenant_permission, which blocks self-role edits and granting actions the actor lacks.
+- Assessment UI uses an explicit route grant and separate formal/practice response phases and drafts so unknown access stays closed and practice never submits a formal attempt.
+- Navigation stays network-free: the _authenticated gate reads the local session (getSession, server/RLS verifies tokens), routes start their queries with non-blocking warm() loaders, and the shell preloads allowed tab bundles when idle; never add awaited network calls to beforeLoad.

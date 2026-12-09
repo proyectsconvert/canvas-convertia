@@ -1,0 +1,2 @@
+ALTER TABLE public.documents ADD COLUMN IF NOT EXISTS external_url text;
+ALTER TABLE public.documents ADD CONSTRAINT documents_external_url_https CHECK (external_url IS NULL OR external_url ~ '^https?://');

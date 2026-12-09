@@ -1,0 +1,237 @@
+{
+  "version": "7",
+  "dialect": "postgresql",
+  "entries": [
+    {
+      "idx": 0,
+      "version": "7",
+      "when": 1792013546913,
+      "tag": "0000_migration",
+      "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1792014507142,
+      "tag": "0001_campus_modules",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1792014551744,
+      "tag": "0002_publish_guard_service",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1792015102672,
+      "tag": "0003_courses_read_fix",
+      "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1792016229834,
+      "tag": "0004_documents_external_url",
+      "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1792016572873,
+      "tag": "0005_dynamic_roles_and_module_permissions",
+      "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1792016763508,
+      "tag": "0006_submit_quiz_block_after_pass",
+      "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1792017832132,
+      "tag": "0007_certificate_design_templates",
+      "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1792019024934,
+      "tag": "0008_institution_accounts_and_isolation",
+      "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1792019338916,
+      "tag": "0009_atomic_authoring_identity_and_quiz_timer",
+      "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1792019407086,
+      "tag": "0010_quiz_time_enforced_in_grading",
+      "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1792019635450,
+      "tag": "0011_course_insert_scope_visibility",
+      "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1792025761909,
+      "tag": "0012_course_templates_and_certificate_signatures",
+      "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1792026547570,
+      "tag": "0013_campaign_stage_texts",
+      "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "7",
+      "when": 1792030033034,
+      "tag": "0014_security_isolation_hardening",
+      "breakpoints": true
+    },
+    {
+      "idx": 15,
+      "version": "7",
+      "when": 1792107649818,
+      "tag": "0015_reconcile_live_security_and_suspension",
+      "breakpoints": true
+    },
+    {
+      "idx": 16,
+      "version": "7",
+      "when": 1792107728624,
+      "tag": "0016_reconcile_live_security_v2",
+      "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1792109367860,
+      "tag": "0017_campaign_route_builder_and_quiz_rules",
+      "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1792112174073,
+      "tag": "0018_route_snapshot_prereqs",
+      "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1792112287582,
+      "tag": "0019_tenant_role_permissions",
+      "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "7",
+      "when": 1792112304243,
+      "tag": "0020_role_within_tenant",
+      "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "7",
+      "when": 1792113269801,
+      "tag": "0021_assignment_guard",
+      "breakpoints": true
+    },
+    {
+      "idx": 22,
+      "version": "7",
+      "when": 1792113868067,
+      "tag": "0022_save_course_full",
+      "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "7",
+      "when": 1792114447383,
+      "tag": "0023_assessment_certificate_hardening",
+      "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1792115669901,
+      "tag": "0024_route_prerequisite_enforcement",
+      "breakpoints": true
+    },
+    {
+      "idx": 25,
+      "version": "7",
+      "when": 1792115864416,
+      "tag": "0025_quiz_reveal_policy_and_practice",
+      "breakpoints": true
+    },
+    {
+      "idx": 26,
+      "version": "7",
+      "when": 1792115905930,
+      "tag": "0026_reveal_policy_save_and_practice_visibility",
+      "breakpoints": true
+    },
+    {
+      "idx": 27,
+      "version": "7",
+      "when": 1792116092051,
+      "tag": "0027_spaced_review_cards",
+      "breakpoints": true
+    },
+    {
+      "idx": 28,
+      "version": "7",
+      "when": 1792116375925,
+      "tag": "0028_review_filters_exam_misses_documents",
+      "breakpoints": true
+    },
+    {
+      "idx": 29,
+      "version": "7",
+      "when": 1792116542213,
+      "tag": "0029_document_versions_review_prefs",
+      "breakpoints": true
+    },
+    {
+      "idx": 30,
+      "version": "7",
+      "when": 1792116610476,
+      "tag": "0030_document_versions_storage_restore",
+      "breakpoints": true
+    },
+    {
+      "idx": 31,
+      "version": "7",
+      "when": 1792117727976,
+      "tag": "0031_exam_idempotency_doc_version_notes_reminder_tz",
+      "breakpoints": true
+    },
+    {
+      "idx": 32,
+      "version": "7",
+      "when": 1796833894139,
+      "tag": "0032_tighten_reads_security",
+      "breakpoints": true
+    }
+  ]
+}
