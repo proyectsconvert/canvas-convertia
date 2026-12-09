@@ -6,13 +6,18 @@ import { z } from "zod";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { BookArt } from "@/components/campus/BookArt";
+import { useServerFn } from "@tanstack/react-start";
+import { requestPasswordReset } from "@/lib/platform.functions";
 
 export const Route = createFileRoute("/auth")({
   ssr: false,
   head: () => ({
     meta: [
       { title: "Ingresar · Campus Vivo Convertia" },
-      { name: "description", content: "Inicia sesión en Campus Vivo, el campus de aprendizaje de Convertia." },
+      {
+        name: "description",
+        content: "Inicia sesión en Campus Vivo, el campus de aprendizaje de Convertia.",
+      },
       { property: "og:title", content: "Ingresar · Campus Vivo Convertia" },
       { property: "og:description", content: "Accede a tu ruta de aprendizaje en Convertia." },
       { property: "og:type", content: "website" },
@@ -36,18 +41,35 @@ function AuthPage() {
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault();
     const parsed = schema.safeParse({ email, password });
-    if (!parsed.success) { toast.error(parsed.error.issues[0]?.message ?? "Datos no válidos"); return; }
+    if (!parsed.success) {
+      toast.error(parsed.error.issues[0]?.message ?? "Datos no válidos");
+      return;
+    }
     setLoading(true);
     const { error } = await supabase.auth.signInWithPassword(parsed.data);
     setLoading(false);
-    if (error) { toast.error("Correo o contraseña incorrectos"); return; }
+    if (error) {
+      toast.error("Correo o contraseña incorrectos");
+      return;
+    }
     navigate({ to: "/inicio", replace: true });
   }
 
+  const requestReset = useServerFn(requestPasswordReset);
   async function forgot() {
-    if (!z.string().email().safeParse(email).success) { toast.error("Escribe tu correo primero"); return; }
-    await supabase.auth.resetPasswordForEmail(email, { redirectTo: `${window.location.origin}/reset-password` });
-    toast.success("Te enviamos un enlace para restablecer tu contraseña");
+    if (!z.string().email().safeParse(email).success) {
+      toast.error("Escribe tu correo primero");
+      return;
+    }
+    try {
+      await requestReset({ data: { email } });
+    } catch {
+      /* respuesta genérica: no revela si el correo existe */
+    }
+    toast.success(
+      "Si el correo está registrado, te llegará un enlace para restablecer tu contraseña. Tu equipo administrador también fue notificado.",
+      { duration: 8000 },
+    );
   }
 
   return (
@@ -88,25 +110,47 @@ function AuthPage() {
           <img src="/convertia-logo.png" alt="Convertia" className="mb-10 h-10 lg:hidden" />
           <p className="eyebrow">Un pequeño paso, una nueva habilidad</p>
           <h2 className="mt-3 text-3xl font-bold">Qué bueno verte.</h2>
-          <p className="mt-2 text-muted-foreground">Ingresa con tu cuenta para continuar tu ruta.</p>
+          <p className="mt-2 text-muted-foreground">
+            Ingresa con tu cuenta para continuar tu ruta.
+          </p>
 
           <form onSubmit={onSubmit} className="mt-8 space-y-4">
             <label className="block">
               <span className="text-xs font-semibold">Correo</span>
               <div className="mt-2 flex items-center gap-2 rounded-lg border border-border bg-card px-3 focus-within:ring-2 focus-within:ring-ring">
                 <Mail className="h-4 w-4 text-muted-foreground" />
-                <input type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} className="h-11 flex-1 bg-transparent outline-none" placeholder="tu@correo.com" />
+                <input
+                  type="email"
+                  autoComplete="email"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  className="h-11 flex-1 bg-transparent outline-none"
+                  placeholder="tu@correo.com"
+                />
               </div>
             </label>
             <label className="block">
               <span className="text-xs font-semibold">Contraseña</span>
               <div className="mt-2 flex items-center gap-2 rounded-lg border border-border bg-card px-3 focus-within:ring-2 focus-within:ring-ring">
                 <Lock className="h-4 w-4 text-muted-foreground" />
-                <input type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} className="h-11 flex-1 bg-transparent outline-none" placeholder="••••••••" />
+                <input
+                  type="password"
+                  autoComplete="current-password"
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  className="h-11 flex-1 bg-transparent outline-none"
+                  placeholder="••••••••"
+                />
               </div>
             </label>
             <div className="flex justify-end">
-              <button type="button" onClick={forgot} className="text-xs font-semibold text-primary hover:underline">¿Olvidaste tu contraseña?</button>
+              <button
+                type="button"
+                onClick={forgot}
+                className="text-xs font-semibold text-primary hover:underline"
+              >
+                ¿Olvidaste tu contraseña?
+              </button>
             </div>
             <motion.button
               whileHover={{ y: -2 }}
@@ -119,7 +163,8 @@ function AuthPage() {
           </form>
           <div className="mt-8 flex items-center gap-3 rounded-xl border border-border bg-mint/60 p-4 text-xs text-muted-foreground">
             <Sparkles className="h-4 w-4 text-primary" />
-            Las cuentas las crea tu equipo de formación. Si no tienes acceso, pídelo a tu supervisor.
+            Las cuentas las crea tu equipo de formación. Si no tienes acceso, pídelo a tu
+            supervisor.
           </div>
         </motion.div>
       </section>

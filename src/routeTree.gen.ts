@@ -15,6 +15,7 @@ import { Route as AuthRouteImport } from './routes/auth'
 import { Route as ResetPasswordRouteImport } from './routes/reset-password'
 import { Route as AuthenticatedCertificacionesRouteImport } from './routes/_authenticated/certificaciones'
 import { Route as AuthenticatedContenidosRouteImport } from './routes/_authenticated/contenidos'
+import { Route as AuthenticatedContrasenasRouteImport } from './routes/_authenticated/contrasenas'
 import { Route as AuthenticatedCreadorRouteImport } from './routes/_authenticated/creador'
 import { Route as AuthenticatedDashboardRouteImport } from './routes/_authenticated/dashboard'
 import { Route as AuthenticatedEstudioRouteImport } from './routes/_authenticated/estudio'
@@ -22,6 +23,7 @@ import { Route as AuthenticatedInicioRouteImport } from './routes/_authenticated
 import { Route as AuthenticatedPaisesRouteImport } from './routes/_authenticated/paises'
 import { Route as AuthenticatedPerfilRouteImport } from './routes/_authenticated/perfil'
 import { Route as AuthenticatedPermisosRouteImport } from './routes/_authenticated/permisos'
+import { Route as AuthenticatedPlataformaRouteImport } from './routes/_authenticated/plataforma'
 import { Route as AuthenticatedRecursosRouteImport } from './routes/_authenticated/recursos'
 import { Route as AuthenticatedRepasoRouteImport } from './routes/_authenticated/repaso'
 import { Route as AuthenticatedReportesRouteImport } from './routes/_authenticated/reportes'
@@ -63,6 +65,12 @@ const AuthenticatedContenidosRoute = AuthenticatedContenidosRouteImport.update({
   path: '/contenidos',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const AuthenticatedContrasenasRoute =
+  AuthenticatedContrasenasRouteImport.update({
+    id: '/contrasenas',
+    path: '/contrasenas',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
 const AuthenticatedCreadorRoute = AuthenticatedCreadorRouteImport.update({
   id: '/creador',
   path: '/creador',
@@ -96,6 +104,11 @@ const AuthenticatedPerfilRoute = AuthenticatedPerfilRouteImport.update({
 const AuthenticatedPermisosRoute = AuthenticatedPermisosRouteImport.update({
   id: '/permisos',
   path: '/permisos',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
+const AuthenticatedPlataformaRoute = AuthenticatedPlataformaRouteImport.update({
+  id: '/plataforma',
+  path: '/plataforma',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
 const AuthenticatedRecursosRoute = AuthenticatedRecursosRouteImport.update({
@@ -159,6 +172,7 @@ export interface FileRoutesByFullPath {
   '/reset-password': typeof ResetPasswordRoute
   '/certificaciones': typeof AuthenticatedCertificacionesRoute
   '/contenidos': typeof AuthenticatedContenidosRoute
+  '/contrasenas': typeof AuthenticatedContrasenasRoute
   '/creador': typeof AuthenticatedCreadorRoute
   '/dashboard': typeof AuthenticatedDashboardRoute
   '/estudio': typeof AuthenticatedEstudioRoute
@@ -166,6 +180,7 @@ export interface FileRoutesByFullPath {
   '/paises': typeof AuthenticatedPaisesRoute
   '/perfil': typeof AuthenticatedPerfilRoute
   '/permisos': typeof AuthenticatedPermisosRoute
+  '/plataforma': typeof AuthenticatedPlataformaRoute
   '/recursos': typeof AuthenticatedRecursosRoute
   '/repaso': typeof AuthenticatedRepasoRoute
   '/reportes': typeof AuthenticatedReportesRoute
@@ -183,6 +198,7 @@ export interface FileRoutesByTo {
   '/reset-password': typeof ResetPasswordRoute
   '/certificaciones': typeof AuthenticatedCertificacionesRoute
   '/contenidos': typeof AuthenticatedContenidosRoute
+  '/contrasenas': typeof AuthenticatedContrasenasRoute
   '/creador': typeof AuthenticatedCreadorRoute
   '/dashboard': typeof AuthenticatedDashboardRoute
   '/estudio': typeof AuthenticatedEstudioRoute
@@ -190,6 +206,7 @@ export interface FileRoutesByTo {
   '/paises': typeof AuthenticatedPaisesRoute
   '/perfil': typeof AuthenticatedPerfilRoute
   '/permisos': typeof AuthenticatedPermisosRoute
+  '/plataforma': typeof AuthenticatedPlataformaRoute
   '/recursos': typeof AuthenticatedRecursosRoute
   '/repaso': typeof AuthenticatedRepasoRoute
   '/reportes': typeof AuthenticatedReportesRoute
@@ -209,6 +226,7 @@ export interface FileRoutesById {
   '/reset-password': typeof ResetPasswordRoute
   '/_authenticated/certificaciones': typeof AuthenticatedCertificacionesRoute
   '/_authenticated/contenidos': typeof AuthenticatedContenidosRoute
+  '/_authenticated/contrasenas': typeof AuthenticatedContrasenasRoute
   '/_authenticated/creador': typeof AuthenticatedCreadorRoute
   '/_authenticated/dashboard': typeof AuthenticatedDashboardRoute
   '/_authenticated/estudio': typeof AuthenticatedEstudioRoute
@@ -216,6 +234,7 @@ export interface FileRoutesById {
   '/_authenticated/paises': typeof AuthenticatedPaisesRoute
   '/_authenticated/perfil': typeof AuthenticatedPerfilRoute
   '/_authenticated/permisos': typeof AuthenticatedPermisosRoute
+  '/_authenticated/plataforma': typeof AuthenticatedPlataformaRoute
   '/_authenticated/recursos': typeof AuthenticatedRecursosRoute
   '/_authenticated/repaso': typeof AuthenticatedRepasoRoute
   '/_authenticated/reportes': typeof AuthenticatedReportesRoute
@@ -235,6 +254,7 @@ export interface FileRouteTypes {
     | '/reset-password'
     | '/certificaciones'
     | '/contenidos'
+    | '/contrasenas'
     | '/creador'
     | '/dashboard'
     | '/estudio'
@@ -242,6 +262,7 @@ export interface FileRouteTypes {
     | '/paises'
     | '/perfil'
     | '/permisos'
+    | '/plataforma'
     | '/recursos'
     | '/repaso'
     | '/reportes'
@@ -259,6 +280,7 @@ export interface FileRouteTypes {
     | '/reset-password'
     | '/certificaciones'
     | '/contenidos'
+    | '/contrasenas'
     | '/creador'
     | '/dashboard'
     | '/estudio'
@@ -266,6 +288,7 @@ export interface FileRouteTypes {
     | '/paises'
     | '/perfil'
     | '/permisos'
+    | '/plataforma'
     | '/recursos'
     | '/repaso'
     | '/reportes'
@@ -284,6 +307,7 @@ export interface FileRouteTypes {
     | '/reset-password'
     | '/_authenticated/certificaciones'
     | '/_authenticated/contenidos'
+    | '/_authenticated/contrasenas'
     | '/_authenticated/creador'
     | '/_authenticated/dashboard'
     | '/_authenticated/estudio'
@@ -291,6 +315,7 @@ export interface FileRouteTypes {
     | '/_authenticated/paises'
     | '/_authenticated/perfil'
     | '/_authenticated/permisos'
+    | '/_authenticated/plataforma'
     | '/_authenticated/recursos'
     | '/_authenticated/repaso'
     | '/_authenticated/reportes'
@@ -355,6 +380,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedContenidosRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/contrasenas': {
+      id: '/_authenticated/contrasenas'
+      path: '/contrasenas'
+      fullPath: '/contrasenas'
+      preLoaderRoute: typeof AuthenticatedContrasenasRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/creador': {
       id: '/_authenticated/creador'
       path: '/creador'
@@ -402,6 +434,13 @@ declare module '@tanstack/react-router' {
       path: '/permisos'
       fullPath: '/permisos'
       preLoaderRoute: typeof AuthenticatedPermisosRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/plataforma': {
+      id: '/_authenticated/plataforma'
+      path: '/plataforma'
+      fullPath: '/plataforma'
+      preLoaderRoute: typeof AuthenticatedPlataformaRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/recursos': {
@@ -480,6 +519,7 @@ declare module '@tanstack/react-router' {
 interface AuthenticatedRouteRouteChildren {
   AuthenticatedCertificacionesRoute: typeof AuthenticatedCertificacionesRoute
   AuthenticatedContenidosRoute: typeof AuthenticatedContenidosRoute
+  AuthenticatedContrasenasRoute: typeof AuthenticatedContrasenasRoute
   AuthenticatedCreadorRoute: typeof AuthenticatedCreadorRoute
   AuthenticatedDashboardRoute: typeof AuthenticatedDashboardRoute
   AuthenticatedEstudioRoute: typeof AuthenticatedEstudioRoute
@@ -487,6 +527,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedPaisesRoute: typeof AuthenticatedPaisesRoute
   AuthenticatedPerfilRoute: typeof AuthenticatedPerfilRoute
   AuthenticatedPermisosRoute: typeof AuthenticatedPermisosRoute
+  AuthenticatedPlataformaRoute: typeof AuthenticatedPlataformaRoute
   AuthenticatedRecursosRoute: typeof AuthenticatedRecursosRoute
   AuthenticatedRepasoRoute: typeof AuthenticatedRepasoRoute
   AuthenticatedReportesRoute: typeof AuthenticatedReportesRoute
@@ -501,6 +542,7 @@ interface AuthenticatedRouteRouteChildren {
 const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedCertificacionesRoute: AuthenticatedCertificacionesRoute,
   AuthenticatedContenidosRoute: AuthenticatedContenidosRoute,
+  AuthenticatedContrasenasRoute: AuthenticatedContrasenasRoute,
   AuthenticatedCreadorRoute: AuthenticatedCreadorRoute,
   AuthenticatedDashboardRoute: AuthenticatedDashboardRoute,
   AuthenticatedEstudioRoute: AuthenticatedEstudioRoute,
@@ -508,6 +550,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedPaisesRoute: AuthenticatedPaisesRoute,
   AuthenticatedPerfilRoute: AuthenticatedPerfilRoute,
   AuthenticatedPermisosRoute: AuthenticatedPermisosRoute,
+  AuthenticatedPlataformaRoute: AuthenticatedPlataformaRoute,
   AuthenticatedRecursosRoute: AuthenticatedRecursosRoute,
   AuthenticatedRepasoRoute: AuthenticatedRepasoRoute,
   AuthenticatedReportesRoute: AuthenticatedReportesRoute,

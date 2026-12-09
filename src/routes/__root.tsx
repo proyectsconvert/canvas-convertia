@@ -12,6 +12,7 @@ import {
 import { useEffect, type ReactNode } from "react";
 import { Toaster } from "@/components/ui/sonner";
 import { supabase } from "@/integrations/supabase/client";
+import { installGlobalErrorLogging } from "@/lib/error-log";
 
 import appCss from "../styles.css?url";
 
@@ -90,6 +91,7 @@ function RootShell({ children }: { children: ReactNode }) {
 function RootComponent() {
   const { queryClient } = Route.useRouteContext();
   const router = useRouter();
+  useEffect(() => installGlobalErrorLogging(), []);
   useEffect(() => {
     // SIGNED_IN also fires when the tab regains focus with the same session; only a real
     // change of person should reload everything (otherwise every return to the tab refetches all).

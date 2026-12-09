@@ -83,7 +83,7 @@ export const createUsers = createServerFn({ method: "POST" })
         results.push({ email: u.email, ok: false, error: friendly(msg) });
         continue;
       }
-      const profileSave = await supabaseAdmin.from("profiles").update({tenant_id:tenantId}).eq("id",created.user.id);
+      const profileSave = await supabaseAdmin.from("profiles").update({tenant_id:tenantId, must_change_password:true}).eq("id",created.user.id);
       if(profileSave.error) { await supabaseAdmin.auth.admin.deleteUser(created.user.id); results.push({email:u.email,ok:false,error:profileSave.error.message}); continue; }
       const { error: accErr } = await ctx.supabase.rpc("set_user_access", { _target: created.user.id, _role: u.role, _campaigns: u.campaigns });
       if(accErr) await supabaseAdmin.auth.admin.deleteUser(created.user.id);

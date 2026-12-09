@@ -51,6 +51,7 @@ export const MODULES = [
 export const USER_ACTIONS = [
   { key: "manage_users", label: "Crear y editar usuarios" },
   { key: "delete_users", label: "Eliminar usuarios" },
+  { key: "manage_passwords", label: "Gestionar contraseñas (solicitudes y restablecer)" },
 ] as const;
 
 export const ACTIONS = [
@@ -99,10 +100,11 @@ export const meQuery = queryOptions({
     const roleList = (roles ?? []).map((r) => r.role as string);
     roleList.sort((a, b) => ROLES.indexOf(a) - ROLES.indexOf(b));
     const permissions = new Set<string>((perms as string[] | null) ?? []);
-    const isSuper = roleList.includes("super_admin");
+    const isOwner = roleList.includes("owner");
+    const isSuper = isOwner || roleList.includes("super_admin");
     const isAdmin = permissions.has("manage_users");
     const isStaff = permissions.has("tab_reportes") || permissions.has("tab_dashboard") || isAdmin;
-    return { id, email: user.email ?? "", profile, roles: roleList, permissions, isSuper, isAdmin, isStaff };
+    return { id, email: user.email ?? "", profile, roles: roleList, permissions, isOwner, isSuper, isAdmin, isStaff, mustChangePassword: !!profile?.must_change_password };
   },
 });
 export type Me = Awaited<ReturnType<NonNullable<typeof meQuery.queryFn>>>;
