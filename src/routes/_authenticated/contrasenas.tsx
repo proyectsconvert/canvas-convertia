@@ -3,9 +3,20 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
-import { AlertTriangle, CheckCircle2, KeyRound, MailCheck, MailX, Search } from "lucide-react";
+import {
+  AlertTriangle,
+  CheckCircle2,
+  Copy,
+  KeyRound,
+  MailCheck,
+  MailX,
+  RefreshCw,
+  Search,
+} from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { PageHead } from "@/components/campus/AppShell";
+import { ConfirmDialog, EmptyState } from "@/components/campus/UiPrimitives";
+import { Button } from "@/components/ui/button";
 import { requirePerm } from "@/lib/guard";
 import { ROLE_LABEL, meQuery } from "@/lib/campus";
 import { adminResetPasswords } from "@/lib/platform.functions";
@@ -45,14 +56,12 @@ const requestsQuery = {
     return r.data as Req[];
   },
 };
+
 const peopleLite = {
   queryKey: ["people-lite"],
   queryFn: async () => {
     const [p, r] = await Promise.all([
-      supabase
-        .from("profiles")
-        .select("id, full_name, email, must_change_password")
-        .order("full_name"),
+      supabase.from("profiles").select("id, full_name, email, must_change_password").order("full_name"),
       supabase.from("user_roles").select("user_id, role"),
     ]);
     if (p.error) throw p.error;
@@ -62,6 +71,13 @@ const peopleLite = {
     return p.data.map((x) => ({ ...x, roles: roles.get(x.id) ?? [] }));
   },
 };
+
+function generateStrongTemp() {
+  const words = ["Campus", "Convertia", "Acceso", "Talento", "Equipo"];
+  const w = words[Math.floor(Math.random() * words.length)] ?? "Campus";
+  const num = Math.floor(1000 + Math.random() * 9000);
+  return `${w}#${num}`;
+}
 
 function Passwords() {
   const qc = useQueryClient();
@@ -73,7 +89,9 @@ function Passwords() {
   const [busy, setBusy] = useState(false);
   const [sel, setSel] = useState<Set<string>>(new Set());
   const [filter, setFilter] = useState("");
+  const [onlyMustChange, setOnlyMustChange] = useState(false);
   const [selReq, setSelReq] = useState<Set<string>>(new Set());
+  const [pendingResetIds, setPendingResetIds] = useState<string[] | null>(null);
 
   useEffect(() => {
     supabase.rpc("default_temp_password").then((r) => {
@@ -86,7 +104,9 @@ function Passwords() {
   const history = reqs.filter((r) => r.status !== "pending").slice(0, 40);
   const candidates = people.filter(
     (p) =>
-      p.id !== me?.id && `${p.full_name} ${p.email}`.toLowerCase().includes(filter.toLowerCase()),
+      p.id !== me?.id &&
+      (!onlyMustChange || p.must_change_password) &&
+      `${p.full_name} ${p.email}`.toLowerCase().includes(filter.toLowerCase()),
   );
 
   const refresh = () => {
@@ -95,31 +115,31 @@ function Passwords() {
     qc.invalidateQueries({ queryKey: ["people-lite"] });
   };
 
-  async function run(userIds: string[]) {
+  function requestRun(userIds: string[]) {
     if (!userIds.length) return;
     if (tempPw.length < 8) {
       toast.error("La contraseña temporal necesita al menos 8 caracteres");
       return;
     }
-    if (
-      !confirm(
-        `¿Asignar la contraseña temporal «${tempPw}» a ${userIds.length} ${userIds.length === 1 ? "persona" : "personas"}? Deberán cambiarla al ingresar.`,
-      )
-    )
-      return;
+    setPendingResetIds(userIds);
+  }
+
+  async function confirmRun() {
+    if (!pendingResetIds?.length) return;
     setBusy(true);
     try {
-      const { results } = await reset({ data: { userIds, password: tempPw } });
+      const { results } = await reset({ data: { userIds: pendingResetIds, password: tempPw } });
       const ok = results.filter((r) => r.ok).length;
       const bad = results.filter((r) => !r.ok);
       if (ok)
         toast.success(
-          `${ok} ${ok === 1 ? "contraseña restablecida" : "contraseñas restablecidas"}. Comparte la temporal por un canal seguro.`,
+          `${ok} ${ok === 1 ? "contraseña restablecida" : "contraseñas restablecidas"}. Comparte la clave temporal por un canal seguro.`,
         );
       for (const b of bad.slice(0, 5))
         toast.error(`${byId.get(b.userId)?.email ?? b.userId}: ${b.error}`);
       setSel(new Set());
       setSelReq(new Set());
+      setPendingResetIds(null);
       refresh();
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "No se pudo restablecer");
@@ -139,81 +159,109 @@ function Passwords() {
     refresh();
   }
 
+  async function copyTemp() {
+    if (!tempPw) return;
+    try {
+      await navigator.clipboard.writeText(tempPw);
+      toast.success("Contraseña temporal copiada");
+    } catch {
+      toast.error("No se pudo copiar");
+    }
+  }
+
   const fmt = (d: string) =>
     new Date(d).toLocaleString("es", { dateStyle: "medium", timeStyle: "short" });
+
   const mailBadge = (r: Req) =>
     r.email_status === "sent" ? (
-      <span className="inline-flex items-center gap-1 rounded-full bg-accent px-2 py-0.5 text-[11px] font-semibold text-primary">
-        <MailCheck className="h-3 w-3" />
-        Correo enviado
+      <span className="inline-flex items-center gap-1 rounded-full bg-success-soft px-2.5 py-0.5 text-[11px] font-semibold text-success">
+        <MailCheck className="h-3 w-3" /> Correo enviado
       </span>
     ) : r.email_status === "failed" ? (
       <span
         title={r.email_error ?? ""}
-        className="inline-flex items-center gap-1 rounded-full bg-destructive/10 px-2 py-0.5 text-[11px] font-semibold text-destructive"
+        className="inline-flex items-center gap-1 rounded-full bg-destructive/10 px-2.5 py-0.5 text-[11px] font-semibold text-destructive"
       >
-        <MailX className="h-3 w-3" />
-        Correo falló
+        <MailX className="h-3 w-3" /> Correo falló
       </span>
     ) : (
-      <span className="rounded-full bg-muted px-2 py-0.5 text-[11px] text-muted-foreground">
+      <span className="rounded-full bg-muted px-2.5 py-0.5 text-[11px] text-muted-foreground">
         {r.source === "admin" ? "Restablecida por admin" : "Enviando…"}
       </span>
     );
 
-  const input = "h-10 rounded-lg border border-border bg-card px-3 text-sm";
+  const input = "h-10 rounded-xl border border-border bg-background px-3 text-sm outline-hidden focus-visible:ring-2 focus-visible:ring-ring";
+
   return (
-    <div>
+    <div className="space-y-6">
       <PageHead
         eyebrow="Seguridad de acceso"
         title="Contraseñas"
-        sub="Atiende solicitudes de recuperación y asigna contraseñas temporales, una por una o de forma masiva. Quien la reciba deberá cambiarla en su primer ingreso."
+        sub="Atiende solicitudes pendientes y asigna contraseñas temporales individuales o masivas. El usuario deberá cambiarla al ingresar."
       />
 
-      <section className="mb-8 rounded-2xl border border-border bg-card p-5">
+      {/* Shared Active Temporary Password Bar */}
+      <div className="flex flex-wrap items-center gap-3 rounded-2xl border border-primary/25 bg-mint/55 p-4 shadow-soft">
+        <div className="flex items-center gap-2 text-xs font-semibold text-deep">
+          <KeyRound className="h-4 w-4 text-primary" />
+          <span>Contraseña temporal activa:</span>
+        </div>
+        <input
+          value={tempPw}
+          onChange={(e) => setTempPw(e.target.value)}
+          aria-label="Contraseña temporal"
+          placeholder="Mínimo 8 caracteres"
+          className="h-9 w-56 rounded-xl border border-border bg-card px-3 font-mono-ui text-sm font-semibold"
+        />
+        <Button size="sm" variant="outline" onClick={copyTemp} disabled={!tempPw}>
+          <Copy className="h-3.5 w-3.5" /> Copiar
+        </Button>
+        <Button size="sm" variant="outline" onClick={() => setTempPw(generateStrongTemp())}>
+          <RefreshCw className="h-3.5 w-3.5" /> Generar nueva
+        </Button>
+        <small className="ml-auto text-xs text-muted-foreground">
+          Esta clave se aplicará al restablecer solicitudes o usuarios abajo.
+        </small>
+      </div>
+
+      {/* Pending Requests */}
+      <section className="rounded-2xl border border-border bg-card p-5 shadow-soft">
         <div className="flex flex-wrap items-center gap-3">
-          <h2 className="mr-auto flex items-center gap-2 text-lg font-semibold">
-            <AlertTriangle
-              className={`h-5 w-5 ${pending.length ? "text-destructive" : "text-muted-foreground"}`}
-            />
-            Solicitudes pendientes{" "}
-            <span className="rounded-full bg-muted px-2 text-sm">{pending.length}</span>
+          <h2 className="mr-auto flex items-center gap-2 text-base font-semibold">
+            <AlertTriangle className={`h-5 w-5 ${pending.length ? "text-destructive" : "text-muted-foreground"}`} />
+            Solicitudes pendientes
+            <span className="rounded-full bg-band px-2.5 py-0.5 font-mono-ui text-xs">{pending.length}</span>
           </h2>
           {selReq.size > 0 && (
-            <>
-              <button
+            <div className="flex gap-2">
+              <Button
+                size="sm"
                 disabled={busy}
-                onClick={() => run(pending.filter((r) => selReq.has(r.id)).map((r) => r.user_id))}
-                className="rounded-full bg-primary px-4 py-2 text-xs font-semibold text-primary-foreground disabled:opacity-50"
+                onClick={() => requestRun(pending.filter((r) => selReq.has(r.id)).map((r) => r.user_id))}
               >
                 Restablecer {selReq.size} seleccionadas
-              </button>
-              <button
-                onClick={() => dismiss([...selReq])}
-                className="rounded-full border border-border px-4 py-2 text-xs font-semibold"
-              >
+              </Button>
+              <Button size="sm" variant="outline" onClick={() => dismiss([...selReq])}>
                 Descartar
-              </button>
-            </>
+              </Button>
+            </div>
           )}
         </div>
+
         {isLoading ? (
           <p className="py-6 text-sm text-muted-foreground">Cargando…</p>
         ) : pending.length === 0 ? (
-          <p className="mt-4 flex items-center gap-2 rounded-xl bg-muted/50 p-4 text-sm text-muted-foreground">
-            <CheckCircle2 className="h-4 w-4 text-primary" />
-            No hay solicitudes pendientes.
-          </p>
+          <div className="mt-4 flex items-center gap-2 rounded-xl bg-success-soft/60 px-4 py-3 text-sm text-success">
+            <CheckCircle2 className="h-4 w-4" /> No hay solicitudes pendientes por atender.
+          </div>
         ) : (
           <ul className="mt-4 divide-y divide-border rounded-xl border border-border">
-            <li className="flex items-center gap-3 bg-muted/40 px-4 py-2 text-xs text-muted-foreground">
+            <li className="flex items-center gap-3 bg-band/50 px-4 py-2 text-xs text-muted-foreground">
               <input
                 type="checkbox"
                 aria-label="Seleccionar todas"
                 checked={selReq.size === pending.length}
-                onChange={(e) =>
-                  setSelReq(e.target.checked ? new Set(pending.map((r) => r.id)) : new Set())
-                }
+                onChange={(e) => setSelReq(e.target.checked ? new Set(pending.map((r) => r.id)) : new Set())}
               />
               Seleccionar todas
             </li>
@@ -238,29 +286,21 @@ function Passwords() {
                   <div className="min-w-0 flex-1">
                     <div className="font-semibold">{p?.full_name || r.email}</div>
                     <small className="text-muted-foreground">
-                      {r.email} · {p?.roles.map((x) => ROLE_LABEL[x] ?? x).join(", ")} · solicitó{" "}
-                      {fmt(r.created_at)}
+                      {r.email} · {p?.roles.map((x) => ROLE_LABEL[x] ?? x).join(", ")} · solicitó {fmt(r.created_at)}
                     </small>
                     {r.email_status === "failed" && (
                       <small className="block text-destructive">
-                        El correo no llegó: {r.email_error}. Restablece la contraseña desde aquí.
+                        El correo no llegó: {r.email_error}. Restablece desde aquí.
                       </small>
                     )}
                   </div>
                   {mailBadge(r)}
-                  <button
-                    disabled={busy}
-                    onClick={() => run([r.user_id])}
-                    className="rounded-full bg-primary px-3 py-1.5 text-xs font-semibold text-primary-foreground disabled:opacity-50"
-                  >
+                  <Button size="sm" disabled={busy} onClick={() => requestRun([r.user_id])}>
                     Restablecer
-                  </button>
-                  <button
-                    onClick={() => dismiss([r.id])}
-                    className="rounded-full border border-border px-3 py-1.5 text-xs font-semibold"
-                  >
+                  </Button>
+                  <Button size="sm" variant="outline" onClick={() => dismiss([r.id])}>
                     Descartar
-                  </button>
+                  </Button>
                 </li>
               );
             })}
@@ -268,42 +308,48 @@ function Passwords() {
         )}
       </section>
 
-      <section className="mb-8 rounded-2xl border border-border bg-card p-5">
-        <h2 className="flex items-center gap-2 text-lg font-semibold">
-          <KeyRound className="h-5 w-5 text-primary" />
-          Restablecer contraseñas
-        </h2>
-        <p className="mt-1 text-sm text-muted-foreground">
-          Elige una o varias personas y asígnales la misma contraseña temporal.
-        </p>
-        <div className="mt-4 grid gap-3 md:grid-cols-[1fr_220px_auto]">
-          <label className="relative">
-            <Search className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" />
+      {/* Bulk Password Reset */}
+      <section className="rounded-2xl border border-border bg-card p-5 shadow-soft">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 className="flex items-center gap-2 text-base font-semibold">
+              <KeyRound className="h-4 w-4 text-primary" /> Restablecer contraseñas
+            </h2>
+            <p className="mt-0.5 text-xs text-muted-foreground">
+              Selecciona una o varias personas para asignarles la contraseña temporal activa.
+            </p>
+          </div>
+          <Button disabled={busy || sel.size === 0} onClick={() => requestRun([...sel])}>
+            {busy ? "Aplicando…" : `Asignar temporal a ${sel.size}`}
+          </Button>
+        </div>
+
+        <div className="mt-4 flex flex-wrap items-center gap-3">
+          <div className="relative min-w-[220px] flex-1">
+            <Search className="pointer-events-none absolute left-3 top-3 h-4 w-4 text-muted-foreground" />
             <input
               value={filter}
               onChange={(e) => setFilter(e.target.value)}
-              placeholder="Buscar por nombre o correo"
+              placeholder="Buscar por nombre o correo…"
               aria-label="Buscar personas"
               className={`${input} w-full pl-9`}
             />
-          </label>
-          <input
-            value={tempPw}
-            onChange={(e) => setTempPw(e.target.value)}
-            aria-label="Contraseña temporal"
-            placeholder="Contraseña temporal"
-            className={`${input} font-mono`}
-          />
+          </div>
           <button
-            disabled={busy || sel.size === 0}
-            onClick={() => run([...sel])}
-            className="h-10 rounded-full bg-primary px-5 text-sm font-semibold text-primary-foreground disabled:opacity-50"
+            type="button"
+            onClick={() => setOnlyMustChange((v) => !v)}
+            className={`rounded-full px-3.5 py-2 text-xs font-semibold transition-colors ${
+              onlyMustChange
+                ? "bg-warning-soft text-warning-foreground ring-1 ring-warning/40"
+                : "border border-border bg-background text-muted-foreground hover:text-foreground"
+            }`}
           >
-            {busy ? "Aplicando…" : `Asignar a ${sel.size}`}
+            Solo quienes deben cambiarla
           </button>
         </div>
+
         <div className="mt-3 max-h-[420px] overflow-auto rounded-xl border border-border">
-          <label className="sticky top-0 flex items-center gap-3 border-b border-border bg-card px-4 py-2 text-xs text-muted-foreground">
+          <label className="sticky top-0 flex items-center gap-3 border-b border-border bg-band/80 px-4 py-2 text-xs text-muted-foreground backdrop-blur-xs">
             <input
               type="checkbox"
               checked={candidates.length > 0 && candidates.every((c) => sel.has(c.id))}
@@ -321,7 +367,7 @@ function Passwords() {
           {candidates.map((p) => (
             <label
               key={p.id}
-              className="flex cursor-pointer items-center gap-3 border-b border-border px-4 py-2.5 text-sm last:border-0 hover:bg-muted/40"
+              className="flex cursor-pointer items-center gap-3 border-b border-border px-4 py-2.5 text-sm last:border-0 hover:bg-band/50"
             >
               <input
                 type="checkbox"
@@ -340,22 +386,23 @@ function Passwords() {
                 </small>
               </span>
               {p.must_change_password && (
-                <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-semibold text-amber-800">
+                <span className="rounded-full bg-warning-soft px-2.5 py-0.5 text-[11px] font-semibold text-warning-foreground">
                   Debe cambiarla
                 </span>
               )}
             </label>
           ))}
           {candidates.length === 0 && (
-            <p className="p-4 text-sm text-muted-foreground">Nadie coincide con la búsqueda.</p>
+            <EmptyState compact icon={KeyRound} title="Nadie coincide con la búsqueda" className="m-3" />
           )}
         </div>
       </section>
 
-      <section className="rounded-2xl border border-border bg-card p-5">
-        <h2 className="text-lg font-semibold">Historial reciente</h2>
+      {/* History */}
+      <section className="rounded-2xl border border-border bg-card p-5 shadow-soft">
+        <h2 className="text-base font-semibold">Historial reciente</h2>
         {history.length === 0 ? (
-          <p className="mt-2 text-sm text-muted-foreground">Sin movimientos todavía.</p>
+          <p className="mt-2 text-xs text-muted-foreground">Sin movimientos todavía.</p>
         ) : (
           <ul className="mt-3 divide-y divide-border text-sm">
             {history.map((r) => (
@@ -364,15 +411,32 @@ function Passwords() {
                   {r.email} <small className="text-muted-foreground">· {fmt(r.created_at)}</small>
                 </span>
                 {mailBadge(r)}
-                <span className="rounded-full bg-muted px-2 py-0.5 text-[11px]">
+                <span className="rounded-full bg-band px-2.5 py-0.5 text-[11px]">
                   {r.status === "resolved" ? "Resuelta" : "Descartada"}
-                  {r.resolved_at ? ` ${fmt(r.resolved_at)}` : ""}
+                  {r.resolved_at ? ` · ${fmt(r.resolved_at)}` : ""}
                 </span>
               </li>
             ))}
           </ul>
         )}
       </section>
+
+      <ConfirmDialog
+        open={!!pendingResetIds}
+        onOpenChange={(o) => !busy && !o && setPendingResetIds(null)}
+        title="Confirmar restablecimiento de contraseña"
+        description={
+          pendingResetIds ? (
+            <span>
+              Se asignará la contraseña temporal <code className="rounded bg-muted px-1.5 py-0.5 font-mono-ui font-semibold">{tempPw}</code> a{" "}
+              <b>{pendingResetIds.length}</b> {pendingResetIds.length === 1 ? "persona" : "personas"}. Deberán cambiarla en su próximo inicio de sesión.
+            </span>
+          ) : undefined
+        }
+        confirmLabel="Aplicar contraseña temporal"
+        busy={busy}
+        onConfirm={confirmRun}
+      />
     </div>
   );
 }

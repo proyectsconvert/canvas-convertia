@@ -76,10 +76,15 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
   errorComponent: ErrorComponent,
 });
 
+const THEME_INIT_SCRIPT = `(function(){try{var t=localStorage.getItem("campus-vivo-theme");if(t==="dark"){document.documentElement.classList.add("dark");document.documentElement.style.colorScheme="dark";}else{document.documentElement.classList.remove("dark");document.documentElement.style.colorScheme="light";}}catch(e){}})();`;
+
 function RootShell({ children }: { children: ReactNode }) {
   return (
-    <html lang="es">
-      <head><HeadContent /></head>
+    <html lang="es" suppressHydrationWarning>
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
+        <HeadContent />
+      </head>
       <body>
         {children}
         <Scripts />
@@ -110,8 +115,8 @@ function RootComponent() {
 
   return (
     <QueryClientProvider client={queryClient}>
-      {/* Interfaz estática: sin animaciones de movimiento (rendimiento y estabilidad). */}
-      <MotionConfig reducedMotion="always" transition={{ duration: 0 }}>
+      {/* Respeta la preferencia de movimiento reducido del sistema operativo. */}
+      <MotionConfig reducedMotion="user">
         <Outlet />
       </MotionConfig>
       <Toaster />

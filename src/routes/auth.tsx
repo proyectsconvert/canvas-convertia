@@ -81,7 +81,7 @@ function AuthPage() {
       >
         <div className="absolute -right-24 -top-24 h-[420px] w-[420px] rounded-full border border-leaf/30" />
         <div className="absolute -right-6 top-10 h-[260px] w-[260px] rounded-full border border-leaf/20" />
-        <div className="rounded-xl bg-surface/95 px-4 py-2 self-start">
+        <div className="self-start rounded-xl bg-white/95 px-4 py-2 shadow-xs">
           <img src="/convertia-logo.png" alt="Convertia" className="h-8" />
         </div>
         <div className="mt-auto max-w-lg">
@@ -107,7 +107,9 @@ function AuthPage() {
           transition={{ duration: 0.6, ease: [0.22, 1, 0.36, 1] }}
           className="w-full max-w-[400px]"
         >
-          <img src="/convertia-logo.png" alt="Convertia" className="mb-10 h-10 lg:hidden" />
+          <div className="mb-10 inline-block rounded-xl px-2 py-1 dark:bg-white/95 lg:hidden">
+            <img src="/convertia-logo.png" alt="Convertia" className="h-9" />
+          </div>
           <p className="eyebrow">Un pequeño paso, una nueva habilidad</p>
           <h2 className="mt-3 text-3xl font-bold">Qué bueno verte.</h2>
           <p className="mt-2 text-muted-foreground">

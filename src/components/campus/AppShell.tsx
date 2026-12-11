@@ -9,17 +9,21 @@ import {
   ChevronDown,
   FileText,
   FolderOpen,
+  Globe2,
   GraduationCap,
   Grid3x3,
   Home,
   KeyRound,
   LayoutDashboard,
   LogOut,
+  Moon,
   Search,
   Settings,
   ShieldCheck,
   Sparkles,
+  Sun,
   Users,
+  X,
   type LucideIcon,
   Layers,
   Menu,
@@ -28,6 +32,15 @@ import {
   Server,
   BellRing,
 } from "lucide-react";
+import {
+  Select,
+  SelectContent,
+  SelectGroup,
+  SelectItem,
+  SelectLabel,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { ForcePasswordChange, PasswordNotice } from "@/components/campus/PasswordGuard";
 import { Sheet, SheetContent, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { useEffect, useState, type ReactNode } from "react";
@@ -44,7 +57,8 @@ import {
   initials,
   type Me,
 } from "@/lib/campus";
-import { useInstitution } from "@/lib/institution";
+import { applyInstitutionTheme, useInstitution } from "@/lib/institution";
+import { useTheme } from "@/lib/theme";
 import { setActiveCampaign, useActiveCampaign } from "@/lib/active-campaign";
 import {
   CommandDialog,
@@ -191,7 +205,7 @@ export const TABS: Tab[] = [
     group: "admin",
     to: "/paises",
     label: "Países y cuentas",
-    icon: Grid3x3,
+    icon: Globe2,
     hint: "Cuentas e identidad institucional",
     show: (m) => m.permissions.has("tab_paises"),
   },
@@ -269,6 +283,10 @@ export function AppShell({ children }: { children: ReactNode }) {
   const router = useRouter();
   const active = useActiveCampaign();
   const { tenant, identity } = useInstitution();
+  const { isDark, setTheme, toggle: toggleThemeMode } = useTheme();
+  useEffect(() => {
+    applyInstitutionTheme(identity);
+  }, [identity.primary, identity.secondary, identity.ink, identity.font, isDark]);
   const [searchOpen, setSearchOpen] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const [collapsed, setCollapsed] = useState(false);
@@ -395,18 +413,18 @@ export function AppShell({ children }: { children: ReactNode }) {
         className={`fixed inset-y-0 left-0 z-40 hidden ${collapsed ? "w-16" : "w-60"} flex-col transition-[width] duration-200 border-r border-border bg-(--sidebar-bg) lg:flex`}
       >
         <div
-          className={`flex h-16 shrink-0 items-center border-b border-border ${collapsed ? "justify-center px-2" : "justify-between px-5"}`}
+          className={`flex h-16 shrink-0 items-center border-b border-border ${collapsed ? "justify-center px-2" : "justify-between px-4"}`}
         >
           {!collapsed && (
-            <Link to="/inicio" className="min-w-0">
-              <img src={identity.logo} alt={tenant?.name ?? "Convertia"} className="h-7 w-auto" />
+            <Link to="/inicio" className="min-w-0 rounded-lg px-1.5 py-1 transition dark:bg-white/95">
+              <img src={identity.logo} alt={tenant?.name ?? "Convertia"} className="h-6 w-auto" />
             </Link>
           )}
           <button
             onClick={toggleCollapsed}
             aria-label={collapsed ? "Expandir menú" : "Contraer menú"}
             title={collapsed ? "Expandir menú" : "Contraer menú"}
-            className="grid h-8 w-8 shrink-0 place-items-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+            className="grid h-8 w-8 shrink-0 place-items-center rounded-lg text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
           >
             {collapsed ? (
               <PanelLeftOpen className="h-4 w-4" />
@@ -415,101 +433,205 @@ export function AppShell({ children }: { children: ReactNode }) {
             )}
           </button>
         </div>
-        <div className="min-h-0 flex-1 overflow-y-auto px-2 py-4">
+        <div className="min-h-0 flex-1 overflow-y-auto px-2.5 py-4">
           {navList(undefined, collapsed)}
         </div>
-        <div
-          className={`border-t border-border px-5 py-3 text-[11px] text-muted-foreground ${collapsed ? "hidden" : ""}`}
-        >
-          <div className="truncate font-medium text-foreground">{tenant?.system_name ?? ""}</div>
-          <div className="truncate">{tenant?.tagline ?? "Descubre tu siguiente paso"}</div>
+        <div className={`border-t border-border ${collapsed ? "p-2" : "p-3"}`}>
+          {collapsed ? (
+            <button
+              type="button"
+              onClick={toggleThemeMode}
+              title={isDark ? "Cambiar a modo claro" : "Cambiar a modo oscuro"}
+              aria-label={isDark ? "Cambiar a modo claro" : "Cambiar a modo oscuro"}
+              className="mx-auto grid h-9 w-9 place-items-center rounded-xl border border-border bg-card text-muted-foreground transition hover:border-primary/40 hover:text-foreground"
+            >
+              {isDark ? <Sun className="h-4 w-4 text-amber-400" /> : <Moon className="h-4 w-4 text-primary" />}
+            </button>
+          ) : (
+            <div className="flex items-center justify-between gap-2 rounded-xl border border-border/80 bg-card/70 px-3 py-2">
+              <div className="flex min-w-0 items-center gap-2">
+                <span className="h-2 w-2 shrink-0 rounded-full bg-success" />
+                <span className="truncate text-[11px] font-semibold text-foreground">
+                  {tenant?.name ?? "Convertia"}
+                </span>
+              </div>
+              <span className="shrink-0 rounded-md bg-muted px-1.5 py-0.5 font-mono-ui text-[9px] font-medium uppercase tracking-wider text-muted-foreground">
+                {isDark ? "Oscuro" : "Claro"}
+              </span>
+            </div>
+          )}
         </div>
       </aside>
 
       <div className={`transition-[padding] duration-200 ${collapsed ? "lg:pl-16" : "lg:pl-60"}`}>
-        <header className="sticky top-0 z-30 border-b border-border bg-background/85 backdrop-blur-md">
-          <div className="mx-auto flex h-16 items-center gap-2 px-4 sm:gap-3 md:px-8">
+        <header className="sticky top-0 z-30 border-b border-border/80 bg-background/85 backdrop-blur-xl">
+          <div className="mx-auto flex h-16 items-center gap-2.5 px-4 sm:gap-3 md:px-8">
             <Sheet open={menuOpen} onOpenChange={setMenuOpen}>
               <SheetTrigger asChild>
                 <button
                   aria-label="Abrir menú"
-                  className="grid h-9 w-9 shrink-0 place-items-center rounded-md border border-border bg-card lg:hidden"
+                  className="grid h-9 w-9 shrink-0 place-items-center rounded-xl border border-border bg-card text-foreground shadow-xs transition hover:border-primary/40 lg:hidden"
                 >
                   <Menu className="h-4 w-4" />
                 </button>
               </SheetTrigger>
               <SheetContent side="left" className="w-72 overflow-y-auto p-0">
                 <SheetTitle className="sr-only">Menú</SheetTitle>
-                <div className="flex h-16 items-center border-b border-border px-5">
-                  <img
-                    src={identity.logo}
-                    alt={tenant?.name ?? "Convertia"}
-                    className="h-7 w-auto"
-                  />
+                <div className="flex h-16 items-center justify-between border-b border-border px-5">
+                  <div className="rounded-lg px-1.5 py-1 dark:bg-white/95">
+                    <img
+                      src={identity.logo}
+                      alt={tenant?.name ?? "Convertia"}
+                      className="h-6 w-auto"
+                    />
+                  </div>
+                  <button
+                    type="button"
+                    onClick={toggleThemeMode}
+                    aria-label={isDark ? "Cambiar a modo claro" : "Cambiar a modo oscuro"}
+                    className="grid h-8 w-8 place-items-center rounded-lg border border-border bg-card"
+                  >
+                    {isDark ? <Sun className="h-4 w-4 text-amber-400" /> : <Moon className="h-4 w-4 text-primary" />}
+                  </button>
                 </div>
                 <div className="px-3 py-4">{navList(() => setMenuOpen(false))}</div>
               </SheetContent>
             </Sheet>
-            <Link to="/inicio" className="shrink-0 lg:hidden">
-              <img src={identity.logo} alt={tenant?.name ?? "Convertia"} className="h-6 w-auto" />
+            <Link to="/inicio" className="shrink-0 rounded-lg px-1.5 py-0.5 dark:bg-white/95 lg:hidden">
+              <img src={identity.logo} alt={tenant?.name ?? "Convertia"} className="h-5 w-auto" />
             </Link>
+
+            {/* Sleek Command Search Trigger */}
             <button
               onClick={() => setSearchOpen(true)}
-              className="hidden h-9 min-w-0 flex-1 items-center gap-2 rounded-md border border-border bg-card px-3 text-xs text-muted-foreground transition-colors hover:border-ring md:flex md:max-w-xs"
+              className="group hidden h-10 min-w-0 flex-1 items-center gap-2.5 rounded-full border border-border/90 bg-card/90 px-4 text-xs text-muted-foreground shadow-xs transition-all hover:border-primary/45 hover:bg-card hover:text-foreground md:flex md:max-w-sm"
             >
-              <Search className="h-3.5 w-3.5 shrink-0" />{" "}
-              <span className="truncate">Buscar sección o campaña</span>
-              <kbd className="ml-auto rounded border border-border bg-muted px-1.5 font-mono-ui text-[10px]">
+              <Search className="h-3.5 w-3.5 shrink-0 text-muted-foreground transition-colors group-hover:text-primary" />
+              <span className="truncate">Buscar sección, curso o campaña…</span>
+              <kbd className="ml-auto rounded-md border border-border bg-muted/80 px-1.5 py-0.5 font-mono-ui text-[10px] font-medium text-muted-foreground">
                 Ctrl K
               </kbd>
             </button>
+
+            {/* Unified Right Utility Dock */}
             <div className="ml-auto flex min-w-0 items-center gap-2">
               <button
                 onClick={() => setSearchOpen(true)}
                 aria-label="Buscar"
-                className="grid h-9 w-9 shrink-0 place-items-center rounded-md border border-border bg-card md:hidden"
+                className="grid h-9 w-9 shrink-0 place-items-center rounded-full border border-border bg-card text-muted-foreground transition hover:border-primary/40 hover:text-foreground md:hidden"
               >
                 <Search className="h-4 w-4" />
               </button>
-              {campaigns.length > 0 ? (
-                <select
-                  aria-label="Campaña activa"
-                  value={active}
-                  onChange={(e) => setActiveCampaign(e.target.value)}
-                  className="h-9 min-w-0 max-w-[140px] truncate rounded-md border border-border bg-card px-2.5 text-[12px] font-medium text-foreground outline-hidden focus-visible:ring-2 focus-visible:ring-ring sm:max-w-[220px]"
-                >
-                  <option value="">
-                    {campaigns.length > 1
-                      ? `Todas mis campañas (${campaigns.length})`
-                      : "Campus LATAM"}
-                  </option>
-                  {(camp?.countries ?? []).map((c) => {
-                    const list = campaigns.filter((k) => k.country_code === c.code);
-                    if (!list.length) return null;
-                    return (
-                      <optgroup key={c.code} label={c.name}>
-                        {list.map((k) => (
-                          <option key={k.id} value={k.id}>
-                            {k.name}
-                          </option>
-                        ))}
-                      </optgroup>
-                    );
-                  })}
-                </select>
-              ) : (
-                <span className="hidden rounded-md border border-border px-2.5 py-1 text-[11px] font-medium sm:inline">
-                  Campus LATAM
-                </span>
+
+              {/* Campaign Filter Pill */}
+              {campaigns.length > 0 && (
+                <div className="flex items-center gap-1">
+                  <Select
+                    value={active || "__all__"}
+                    onValueChange={(v) => setActiveCampaign(v === "__all__" ? "" : v)}
+                  >
+                    <SelectTrigger
+                      aria-label="Campaña activa"
+                      className={`h-9 min-w-[145px] max-w-[225px] rounded-full px-3.5 text-[12px] font-medium shadow-xs transition-colors ${
+                        active
+                          ? "border-primary/45 bg-mint text-foreground"
+                          : "border-border/90 bg-card text-foreground hover:border-primary/35"
+                      }`}
+                    >
+                      <span className="mr-1.5 inline-flex shrink-0 text-primary">
+                        <Globe2 className="h-3.5 w-3.5" />
+                      </span>
+                      <SelectValue
+                        placeholder={
+                          campaigns.length > 1
+                            ? `Todas (${campaigns.length})`
+                            : "Todas las campañas"
+                        }
+                      />
+                    </SelectTrigger>
+                    <SelectContent align="end" className="max-h-80">
+                      <SelectItem value="__all__">
+                        {campaigns.length > 1
+                          ? `Todas mis campañas (${campaigns.length})`
+                          : "Todas las campañas"}
+                      </SelectItem>
+                      {(camp?.countries ?? []).map((c) => {
+                        const list = campaigns.filter((k) => k.country_code === c.code);
+                        if (!list.length) return null;
+                        return (
+                          <SelectGroup key={c.code}>
+                            <SelectLabel>{c.name}</SelectLabel>
+                            {list.map((k) => (
+                              <SelectItem key={k.id} value={k.id}>
+                                {k.name}
+                              </SelectItem>
+                            ))}
+                          </SelectGroup>
+                        );
+                      })}
+                    </SelectContent>
+                  </Select>
+                  {active && (
+                    <button
+                      type="button"
+                      onClick={() => setActiveCampaign("")}
+                      title="Ver todas las campañas"
+                      aria-label="Limpiar filtro de campaña"
+                      className="grid h-8 w-8 shrink-0 place-items-center rounded-full border border-border bg-card text-muted-foreground transition-colors hover:border-destructive/40 hover:bg-destructive/10 hover:text-destructive"
+                    >
+                      <X className="h-3.5 w-3.5" />
+                    </button>
+                  )}
+                </div>
               )}
+
+              {/* Light / Dark Segmented Switcher */}
+              <div
+                role="group"
+                aria-label="Tema de apariencia"
+                className="flex h-9 shrink-0 items-center rounded-full border border-border/90 bg-card p-0.5 shadow-xs"
+              >
+                <button
+                  type="button"
+                  onClick={() => setTheme("light")}
+                  title="Modo claro"
+                  aria-label="Activar modo claro"
+                  aria-pressed={!isDark}
+                  className={`grid h-7 w-7 place-items-center rounded-full transition-all ${
+                    !isDark
+                      ? "bg-amber-400/20 text-amber-600 shadow-xs ring-1 ring-amber-400/40"
+                      : "text-muted-foreground hover:text-foreground"
+                  }`}
+                >
+                  <Sun className="h-3.5 w-3.5" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setTheme("dark")}
+                  title="Modo oscuro"
+                  aria-label="Activar modo oscuro"
+                  aria-pressed={isDark}
+                  className={`grid h-7 w-7 place-items-center rounded-full transition-all ${
+                    isDark
+                      ? "bg-primary/20 text-primary shadow-xs ring-1 ring-primary/40"
+                      : "text-muted-foreground hover:text-foreground"
+                  }`}
+                >
+                  <Moon className="h-3.5 w-3.5" />
+                </button>
+              </div>
+
+              <div className="hidden h-5 w-px bg-border sm:block" aria-hidden />
+
+              {/* Profile Pill Dropdown */}
               <DropdownMenu>
-                <DropdownMenuTrigger className="flex shrink-0 items-center gap-2 rounded-md p-1 pr-1.5 outline-hidden transition-colors hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring">
-                  <div className="grid h-8 w-8 place-items-center rounded-md bg-primary text-xs font-semibold text-primary-foreground">
+                <DropdownMenuTrigger className="flex h-10 shrink-0 items-center gap-2.5 rounded-full border border-border/90 bg-card py-1 pl-1.5 pr-3 shadow-xs outline-hidden transition-all hover:border-primary/40 hover:bg-card focus-visible:ring-2 focus-visible:ring-ring">
+                  <div className="grid h-7 w-7 place-items-center rounded-full bg-primary text-[11px] font-bold text-primary-foreground">
                     {initials(name)}
                   </div>
-                  <div className="hidden max-w-[160px] text-left leading-tight xl:block">
-                    <div className="truncate text-[13px] font-medium">{name}</div>
-                    <small className="block truncate text-[11px] text-muted-foreground">
+                  <div className="hidden max-w-[140px] text-left leading-tight xl:block">
+                    <div className="truncate text-[12px] font-semibold text-foreground">{name}</div>
+                    <small className="block truncate text-[10px] font-medium text-muted-foreground">
                       {me ? (ROLE_LABEL[me.roles[0] ?? ""] ?? "Colaborador") : ""}
                     </small>
                   </div>
@@ -528,6 +650,10 @@ export function AppShell({ children }: { children: ReactNode }) {
                     onSelect={() => navigate({ to: "/perfil", hash: "contrasena" })}
                   >
                     <KeyRound className="mr-2 h-4 w-4" /> Cambiar contraseña
+                  </DropdownMenuItem>
+                  <DropdownMenuItem onSelect={toggleThemeMode}>
+                    {isDark ? <Sun className="mr-2 h-4 w-4 text-amber-400" /> : <Moon className="mr-2 h-4 w-4 text-primary" />}
+                    {isDark ? "Cambiar a modo claro" : "Cambiar a modo oscuro"}
                   </DropdownMenuItem>
                   <DropdownMenuSeparator />
                   <DropdownMenuItem onSelect={signOut}>
@@ -646,8 +772,20 @@ export function PageHead({
 
 export function NoAccess() {
   return (
-    <p className="py-20 text-center text-muted-foreground">
-      No tienes permiso para ver esta sección.
-    </p>
+    <div className="mx-auto my-16 flex max-w-md flex-col items-center rounded-2xl border border-border bg-card p-8 text-center shadow-soft">
+      <div className="mb-3 grid h-12 w-12 place-items-center rounded-2xl bg-muted text-muted-foreground">
+        <ShieldCheck className="h-6 w-6" />
+      </div>
+      <h2 className="text-base font-semibold text-foreground">Acceso restringido</h2>
+      <p className="mt-1 text-sm text-muted-foreground">
+        No tienes permiso para ver esta sección. Si necesitas acceso, solicítalo a un administrador.
+      </p>
+      <Link
+        to="/inicio"
+        className="mt-5 inline-flex items-center rounded-full bg-primary px-4 py-2 text-xs font-semibold text-primary-foreground transition-opacity hover:opacity-90"
+      >
+        Volver al inicio
+      </Link>
+    </div>
   );
 }

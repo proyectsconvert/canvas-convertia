@@ -4,7 +4,7 @@ import { toast } from "sonner";
 import { History, Upload } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
-import { ACCEPT, MAX_BYTES, MAX_MEDIA_BYTES, extractText, isMedia } from "@/lib/extract";
+import { ACCEPT, extractText, formatBytes, inferMime, isAudioOrVideo, maxBytesFor } from "@/lib/extract";
 import { openViewer } from "@/components/campus/MediaViewer";
 
 type Doc = { id: string; title: string; topic?: string | null; version?: number; campaign_id: string | null; file_path: string; external_url: string | null };
@@ -43,12 +43,13 @@ export function DocumentVersions({ doc, canManage, onClose }: { doc: Doc; canMan
     setBusy(true);
     let path = "";
     try {
-      if (file.size > (isMedia(file.name) ? MAX_MEDIA_BYTES : MAX_BYTES)) throw new Error(isMedia(file.name) ? "supera 50 MB" : "supera 8 MB");
+      if (file.size > maxBytesFor(file.name)) throw new Error(isAudioOrVideo(file.name) ? "supera 100 MB" : "supera 25 MB");
+      const mime = inferMime(file);
       const text = await extractText(file);
       path = `${doc.campaign_id || "global"}/${crypto.randomUUID()}-${file.name.replace(/[^\w.-]/g, "_")}`;
-      const up = await supabase.storage.from("documents").upload(path, file, file.type ? { contentType: file.type } : {});
+      const up = await supabase.storage.from("documents").upload(path, file, mime ? { contentType: mime } : {});
       if (up.error) throw up.error;
-      const r = await supabase.rpc("replace_document", { _doc: doc.id, _file_path: path, _mime: file.type, _size: file.size, _text: text, _url: null as unknown as string, _title: "", _note: note });
+      const r = await supabase.rpc("replace_document", { _doc: doc.id, _file_path: path, _mime: mime, _size: file.size, _text: text, _url: null as unknown as string, _title: "", _note: note });
       if (r.error) throw r.error;
       toast.success(`Versión ${r.data} guardada; la anterior queda en el historial`); setNote("");
       refresh();
@@ -133,7 +134,7 @@ export function DocumentVersions({ doc, canManage, onClose }: { doc: Doc; canMan
           <ul className="divide-y divide-border">
             {versions.data.list.map((v) => (
               <li key={v.id} className="flex flex-wrap items-center gap-2 py-3 text-sm">
-                <span className="flex-1"><b>Versión {v.version}</b> · {v.title}<small className="block text-muted-foreground">Subida por {v.author}{v.note ? <> · «{v.note}»</> : ""}</small><small className="block text-muted-foreground">Reemplazada el {new Date(v.saved_at).toLocaleString("es")}{v.external_url ? " · enlace" : v.size_bytes ? ` · ${(v.size_bytes / 1024).toFixed(0)} KB` : ""}</small></span>
+                <span className="flex-1"><b>Versión {v.version}</b> · {v.title}<small className="block text-muted-foreground">Subida por {v.author}{v.note ? <> · «{v.note}»</> : ""}</small><small className="block text-muted-foreground">Reemplazada el {new Date(v.saved_at).toLocaleString("es")}{v.external_url ? " · enlace" : v.size_bytes ? ` · ${formatBytes(v.size_bytes)}` : ""}</small></span>
                 <button onClick={() => openViewer({ title: `${v.title} (v${v.version})`, path: v.external_url ? null : v.file_path, url: v.external_url, mime: v.mime, text: v.extracted_text })} className="rounded-full border border-border px-3 py-1.5 text-xs font-semibold text-primary">Ver</button>
                 {canManage && <button disabled={busy} onClick={() => restore(v.id, v.version)} className="rounded-full border border-primary px-3 py-1.5 text-xs font-semibold text-primary disabled:opacity-50">Restaurar</button>}
               </li>

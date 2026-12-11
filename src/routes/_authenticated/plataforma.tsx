@@ -1,4 +1,4 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { useEffect, useState } from "react";
@@ -6,16 +6,24 @@ import { toast } from "sonner";
 import {
   Activity,
   AlertOctagon,
+  Award,
+  BookOpen,
+  CheckCircle2,
+  Copy,
   Database,
+  FileText,
+  Globe2,
+  HardDrive,
   KeyRound,
   Mail,
   RefreshCw,
-  Server,
   Settings2,
   Users,
 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { PageHead } from "@/components/campus/AppShell";
+import { ConfirmDialog, EmptyState, StatCard } from "@/components/campus/UiPrimitives";
+import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { requirePerm } from "@/lib/guard";
 import { ROLE_LABEL, meQuery } from "@/lib/campus";
@@ -39,6 +47,7 @@ const must = <T,>(r: { data: T | null; error: { message: string } | null }) => {
 const fmt = (d: string | null) =>
   d ? new Date(d).toLocaleString("es", { dateStyle: "medium", timeStyle: "short" }) : "—";
 const bytes = (n: number) => (n > 1e6 ? `${(n / 1e6).toFixed(1)} MB` : `${Math.round(n / 1e3)} KB`);
+
 const ACTION: Record<string, string> = {
   login: "Inicio de sesión",
   logout: "Cierre de sesión",
@@ -54,6 +63,7 @@ const ACTION: Record<string, string> = {
   user_repeated_signup: "Registro repetido",
   verify: "Verificación de enlace",
 };
+
 type Stats = Partial<
   Record<
     | "users"
@@ -74,47 +84,42 @@ type Stats = Partial<
     number
   >
 >;
-const input = "h-10 w-full rounded-lg border border-border bg-card px-3 text-sm";
+
+const input =
+  "h-10 w-full rounded-xl border border-border bg-background px-3 text-sm outline-hidden focus-visible:ring-2 focus-visible:ring-ring";
 
 function Platform() {
+  const [tab, setTab] = useState("resumen");
   return (
     <div>
       <PageHead
-        eyebrow="Owner · acceso total"
+        eyebrow="Administración global"
         title="Plataforma"
-        sub="Visibilidad completa: accesos, errores, usuarios, correo y configuración global. Este módulo solo lo ves tú."
-      >
-        <Server className="h-7 w-7 text-primary" />
-      </PageHead>
-      <Tabs defaultValue="resumen">
-        <TabsList className="mb-6 flex-wrap">
-          <TabsTrigger value="resumen">
-            <Database className="mr-1.5 h-4 w-4" />
-            Resumen
+        sub="Salud del sistema, registros de acceso, errores, correo SMTP y configuración global."
+      />
+      <Tabs value={tab} onValueChange={setTab}>
+        <TabsList className="mb-6 h-auto flex-wrap gap-1 p-1">
+          <TabsTrigger value="resumen" className="gap-1.5">
+            <Database className="h-4 w-4" /> Resumen
           </TabsTrigger>
-          <TabsTrigger value="accesos">
-            <Activity className="mr-1.5 h-4 w-4" />
-            Accesos
+          <TabsTrigger value="accesos" className="gap-1.5">
+            <Activity className="h-4 w-4" /> Accesos
           </TabsTrigger>
-          <TabsTrigger value="usuarios">
-            <Users className="mr-1.5 h-4 w-4" />
-            Usuarios
+          <TabsTrigger value="usuarios" className="gap-1.5">
+            <Users className="h-4 w-4" /> Usuarios
           </TabsTrigger>
-          <TabsTrigger value="errores">
-            <AlertOctagon className="mr-1.5 h-4 w-4" />
-            Errores
+          <TabsTrigger value="errores" className="gap-1.5">
+            <AlertOctagon className="h-4 w-4" /> Errores
           </TabsTrigger>
-          <TabsTrigger value="correo">
-            <Mail className="mr-1.5 h-4 w-4" />
-            Correo
+          <TabsTrigger value="correo" className="gap-1.5">
+            <Mail className="h-4 w-4" /> Correo
           </TabsTrigger>
-          <TabsTrigger value="config">
-            <Settings2 className="mr-1.5 h-4 w-4" />
-            Configuración
+          <TabsTrigger value="config" className="gap-1.5">
+            <Settings2 className="h-4 w-4" /> Configuración
           </TabsTrigger>
         </TabsList>
         <TabsContent value="resumen">
-          <Summary />
+          <Summary onGoTab={setTab} />
         </TabsContent>
         <TabsContent value="accesos">
           <Logins />
@@ -136,51 +141,80 @@ function Platform() {
   );
 }
 
-function Summary() {
-  const {
-    data: s,
-    refetch,
-    isFetching,
-  } = useQuery({
+function Summary({ onGoTab }: { onGoTab: (t: string) => void }) {
+  const navigate = useNavigate();
+  const { data: s, refetch, isFetching } = useQuery({
     queryKey: ["owner-stats"],
     refetchInterval: 60_000,
     queryFn: async () => must(await supabase.rpc("owner_stats")) as Stats,
   });
-  const cards: [string, string | number][] = s
-    ? [
-        ["Usuarios", s.users ?? 0],
-        ["Activos 7 días", s.active_7d ?? 0],
-        ["Inicios de sesión 24 h", s.logins_24h ?? 0],
-        ["Cuentas (países)", s.tenants ?? 0],
-        ["Campañas", s.campaigns ?? 0],
-        ["Cursos publicados", `${s.courses_published ?? 0} / ${s.courses ?? 0}`],
-        ["Documentos", s.documents ?? 0],
-        ["Certificados", s.certificates ?? 0],
-        ["Intentos de examen", s.attempts ?? 0],
-        ["Archivos", `${s.storage_files ?? 0} · ${bytes(s.storage_bytes ?? 0)}`],
-        ["Errores sin resolver (7 d)", s.errors_7d ?? 0],
-        [
-          "Solicitudes de contraseña",
-          `${s.password_pending ?? 0}${s.password_email_failed ? ` (${s.password_email_failed} sin correo)` : ""}`,
-        ],
-      ]
-    : [];
+
   return (
-    <div>
-      <button
-        onClick={() => refetch()}
-        className="mb-4 inline-flex items-center gap-2 rounded-full border border-border px-4 py-2 text-xs font-semibold"
-      >
-        <RefreshCw className={`h-3.5 w-3.5 ${isFetching ? "animate-spin" : ""}`} />
-        Actualizar
-      </button>
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        {cards.map(([k, v]) => (
-          <div key={k} className="rounded-xl border border-border bg-card p-4">
-            <p className="text-xs text-muted-foreground">{k}</p>
-            <p className="mt-1 text-2xl font-bold">{v}</p>
-          </div>
-        ))}
+    <div className="space-y-6">
+      <div className="flex justify-end">
+        <Button size="sm" variant="outline" onClick={() => refetch()}>
+          <RefreshCw className={`h-3.5 w-3.5 ${isFetching ? "animate-spin" : ""}`} /> Actualizar indicadores
+        </Button>
+      </div>
+
+      {/* Health & Alerts */}
+      <div>
+        <p className="eyebrow mb-3">Salud del sistema</p>
+        <div className="grid gap-4 sm:grid-cols-3">
+          <StatCard
+            label="Errores sin resolver (7d)"
+            value={s?.errors_7d ?? 0}
+            hint="Clic para inspeccionar registros"
+            icon={AlertOctagon}
+            tone={(s?.errors_7d ?? 0) > 0 ? "destructive" : "success"}
+            onClick={() => onGoTab("errores")}
+          />
+          <StatCard
+            label="Solicitudes de contraseña"
+            value={s?.password_pending ?? 0}
+            hint={
+              s?.password_email_failed
+                ? `${s.password_email_failed} sin correo entregado`
+                : "Sin fallos de correo"
+            }
+            icon={KeyRound}
+            tone={(s?.password_pending ?? 0) > 0 ? "warning" : "default"}
+            onClick={() => navigate({ to: "/contrasenas" })}
+          />
+          <StatCard
+            label="Almacenamiento"
+            value={`${s?.storage_files ?? 0} archivos`}
+            hint={bytes(s?.storage_bytes ?? 0)}
+            icon={HardDrive}
+            tone="info"
+          />
+        </div>
+      </div>
+
+      {/* Activity */}
+      <div>
+        <p className="eyebrow mb-3">Actividad y cuentas</p>
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <StatCard label="Usuarios totales" value={s?.users ?? 0} icon={Users} tone="primary" onClick={() => onGoTab("usuarios")} />
+          <StatCard label="Activos 7 días" value={s?.active_7d ?? 0} icon={Activity} tone="success" />
+          <StatCard label="Inicios de sesión 24h" value={s?.logins_24h ?? 0} icon={Activity} onClick={() => onGoTab("accesos")} />
+          <StatCard label="Cuentas / Campañas" value={`${s?.tenants ?? 0} / ${s?.campaigns ?? 0}`} icon={Globe2} />
+        </div>
+      </div>
+
+      {/* Content */}
+      <div>
+        <p className="eyebrow mb-3">Contenido y evaluaciones</p>
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <StatCard
+            label="Cursos publicados"
+            value={`${s?.courses_published ?? 0} / ${s?.courses ?? 0}`}
+            icon={BookOpen}
+          />
+          <StatCard label="Documentos" value={s?.documents ?? 0} icon={FileText} />
+          <StatCard label="Certificados emitidos" value={s?.certificates ?? 0} icon={Award} tone="warning" />
+          <StatCard label="Intentos de examen" value={s?.attempts ?? 0} icon={CheckCircle2} />
+        </div>
       </div>
     </div>
   );
@@ -190,11 +224,8 @@ function Logins() {
   const [search, setSearch] = useState("");
   const [q, setQ] = useState("");
   const [noise, setNoise] = useState(false);
-  const {
-    data = [],
-    isLoading,
-    refetch,
-  } = useQuery({
+  const [actionFilter, setActionFilter] = useState("");
+  const { data = [], isLoading, refetch } = useQuery({
     queryKey: ["owner-auth-events", q],
     queryFn: async () =>
       must(await supabase.rpc("owner_auth_events", { _limit: 500, _search: q })) as {
@@ -205,7 +236,9 @@ function Logins() {
         log_type: string;
       }[],
   });
-  const rows = data.filter((e) => noise || e.action !== "token_refreshed");
+  const rows = data.filter(
+    (e) => (noise || e.action !== "token_refreshed") && (!actionFilter || e.action === actionFilter),
+  );
   return (
     <div>
       <form
@@ -213,38 +246,44 @@ function Logins() {
           e.preventDefault();
           setQ(search.trim());
         }}
-        className="mb-4 flex flex-wrap gap-3"
+        className="mb-4 flex flex-wrap items-center gap-3"
       >
         <input
           value={search}
           onChange={(e) => setSearch(e.target.value)}
           placeholder="Buscar por correo, IP o acción"
           aria-label="Buscar accesos"
-          className={`${input} max-w-sm`}
+          className={`${input} max-w-xs`}
         />
-        <button className="rounded-full bg-primary px-4 text-sm font-semibold text-primary-foreground">
-          Buscar
-        </button>
-        <button
-          type="button"
-          onClick={() => refetch()}
-          className="rounded-full border border-border px-4 text-sm"
+        <select
+          value={actionFilter}
+          onChange={(e) => setActionFilter(e.target.value)}
+          className="h-10 rounded-xl border border-border bg-card px-3 text-xs font-medium"
         >
+          <option value="">Todos los eventos</option>
+          {Object.entries(ACTION).map(([k, v]) => (
+            <option key={k} value={k}>
+              {v}
+            </option>
+          ))}
+        </select>
+        <Button size="sm">Buscar</Button>
+        <Button type="button" size="sm" variant="outline" onClick={() => refetch()}>
           Actualizar
-        </button>
+        </Button>
         <label className="flex items-center gap-2 text-xs text-muted-foreground">
           <input type="checkbox" checked={noise} onChange={(e) => setNoise(e.target.checked)} />
           Incluir renovaciones de sesión
         </label>
       </form>
-      <div className="overflow-auto rounded-xl border border-border bg-card">
+      <div className="overflow-auto rounded-2xl border border-border bg-card shadow-soft">
         <table className="w-full text-sm">
-          <thead className="bg-muted/50 text-left text-xs text-muted-foreground">
+          <thead className="bg-band text-left text-xs text-muted-foreground">
             <tr>
-              <th className="px-4 py-2">Fecha</th>
-              <th className="px-4 py-2">Evento</th>
-              <th className="px-4 py-2">Usuario</th>
-              <th className="px-4 py-2">IP</th>
+              <th className="px-4 py-3">Fecha</th>
+              <th className="px-4 py-3">Evento</th>
+              <th className="px-4 py-3">Usuario</th>
+              <th className="px-4 py-3">IP</th>
             </tr>
           </thead>
           <tbody>
@@ -256,23 +295,31 @@ function Logins() {
               </tr>
             )}
             {rows.map((e, i) => (
-              <tr key={i} className="border-t border-border">
-                <td className="whitespace-nowrap px-4 py-2">{fmt(e.created_at)}</td>
-                <td className="px-4 py-2">
+              <tr key={i} className="border-t border-border hover:bg-band/40">
+                <td className="whitespace-nowrap px-4 py-2.5 text-xs">{fmt(e.created_at)}</td>
+                <td className="px-4 py-2.5">
                   <span
-                    className={`rounded-full px-2 py-0.5 text-xs font-semibold ${e.action === "login" ? "bg-accent text-primary" : /recovery|password/.test(e.action) ? "bg-amber-100 text-amber-800" : /deleted|revoked/.test(e.action) ? "bg-destructive/10 text-destructive" : "bg-muted"}`}
+                    className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${
+                      e.action === "login"
+                        ? "bg-success-soft text-success"
+                        : /recovery|password/.test(e.action)
+                          ? "bg-warning-soft text-warning-foreground"
+                          : /deleted|revoked/.test(e.action)
+                            ? "bg-destructive/10 text-destructive"
+                            : "bg-muted"
+                    }`}
                   >
                     {ACTION[e.action] ?? e.action}
                   </span>
                 </td>
-                <td className="px-4 py-2">{e.email}</td>
-                <td className="px-4 py-2 font-mono text-xs">{e.ip}</td>
+                <td className="px-4 py-2.5">{e.email}</td>
+                <td className="px-4 py-2.5 font-mono-ui text-xs text-muted-foreground">{e.ip}</td>
               </tr>
             ))}
             {!isLoading && rows.length === 0 && (
               <tr>
-                <td colSpan={4} className="px-4 py-6 text-muted-foreground">
-                  Sin eventos.
+                <td colSpan={4} className="px-4 py-8 text-center text-muted-foreground">
+                  Sin eventos registrados.
                 </td>
               </tr>
             )}
@@ -305,22 +352,25 @@ function AllUsers() {
   );
   return (
     <div>
-      <input
-        value={f}
-        onChange={(e) => setF(e.target.value)}
-        placeholder="Filtrar usuarios"
-        aria-label="Filtrar usuarios"
-        className={`${input} mb-4 max-w-sm`}
-      />
-      <div className="overflow-auto rounded-xl border border-border bg-card">
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+        <input
+          value={f}
+          onChange={(e) => setF(e.target.value)}
+          placeholder="Filtrar por nombre, correo, rol o cuenta…"
+          aria-label="Filtrar usuarios"
+          className={`${input} max-w-sm`}
+        />
+        <span className="text-xs text-muted-foreground">{rows.length} usuarios</span>
+      </div>
+      <div className="overflow-auto rounded-2xl border border-border bg-card shadow-soft">
         <table className="w-full text-sm">
-          <thead className="bg-muted/50 text-left text-xs text-muted-foreground">
+          <thead className="bg-band text-left text-xs text-muted-foreground">
             <tr>
-              <th className="px-4 py-2">Persona</th>
-              <th className="px-4 py-2">Rol</th>
-              <th className="px-4 py-2">Cuenta</th>
-              <th className="px-4 py-2">Último ingreso</th>
-              <th className="px-4 py-2">Estado</th>
+              <th className="px-4 py-3">Persona</th>
+              <th className="px-4 py-3">Rol</th>
+              <th className="px-4 py-3">Cuenta</th>
+              <th className="px-4 py-3">Último ingreso</th>
+              <th className="px-4 py-3">Estado</th>
             </tr>
           </thead>
           <tbody>
@@ -332,12 +382,12 @@ function AllUsers() {
               </tr>
             )}
             {rows.map((u) => (
-              <tr key={u.id} className="border-t border-border">
-                <td className="px-4 py-2">
+              <tr key={u.id} className="border-t border-border hover:bg-band/40">
+                <td className="px-4 py-2.5">
                   <b>{u.full_name || "—"}</b>
                   <small className="block text-muted-foreground">{u.email}</small>
                 </td>
-                <td className="px-4 py-2">
+                <td className="px-4 py-2.5">
                   {u.roles
                     .split(", ")
                     .map((r) => ROLE_LABEL[r] ?? r)
@@ -348,15 +398,15 @@ function AllUsers() {
                     </span>
                   )}
                 </td>
-                <td className="px-4 py-2">{u.tenant || "—"}</td>
-                <td className="whitespace-nowrap px-4 py-2">{fmt(u.last_sign_in_at)}</td>
-                <td className="px-4 py-2 text-xs">
+                <td className="px-4 py-2.5">{u.tenant || "—"}</td>
+                <td className="whitespace-nowrap px-4 py-2.5 text-xs">{fmt(u.last_sign_in_at)}</td>
+                <td className="px-4 py-2.5 text-xs">
                   {u.banned_until && new Date(u.banned_until) > new Date() ? (
-                    <span className="text-destructive">Desactivado</span>
+                    <span className="rounded-full bg-destructive/10 px-2 py-0.5 font-semibold text-destructive">Desactivado</span>
                   ) : u.must_change_password ? (
-                    <span className="text-amber-700">Debe cambiar contraseña</span>
+                    <span className="rounded-full bg-warning-soft px-2 py-0.5 font-semibold text-warning-foreground">Debe cambiar clave</span>
                   ) : (
-                    "Activo"
+                    <span className="rounded-full bg-success-soft px-2 py-0.5 font-semibold text-success">Activo</span>
                   )}
                 </td>
               </tr>
@@ -371,19 +421,19 @@ function AllUsers() {
 function Errors() {
   const qc = useQueryClient();
   const [all, setAll] = useState(false);
+  const [sourceFilter, setSourceFilter] = useState("");
+  const [confirmPurge, setConfirmPurge] = useState(false);
   const { data = [], isLoading } = useQuery({
     queryKey: ["owner-errors", all],
     queryFn: async () => {
-      let q = supabase
-        .from("app_errors")
-        .select("*")
-        .order("created_at", { ascending: false })
-        .limit(300);
+      let q = supabase.from("app_errors").select("*").order("created_at", { ascending: false }).limit(300);
       if (!all) q = q.eq("resolved", false);
       return must(await q);
     },
   });
   const [open, setOpen] = useState<number | null>(null);
+  const rows = data.filter((e) => !sourceFilter || e.source === sourceFilter);
+
   async function resolve(ids: number[]) {
     const r = await supabase.from("app_errors").update({ resolved: true }).in("id", ids);
     if (r.error) {
@@ -393,57 +443,63 @@ function Errors() {
     qc.invalidateQueries({ queryKey: ["owner-errors"] });
     qc.invalidateQueries({ queryKey: ["owner-stats"] });
   }
-  async function purge() {
-    if (!confirm("¿Eliminar todos los errores ya resueltos?")) return;
+
+  async function doPurge() {
     const r = await supabase.from("app_errors").delete().eq("resolved", true);
     if (r.error) {
       toast.error(r.error.message);
+      setConfirmPurge(false);
       return;
     }
     toast.success("Errores resueltos eliminados");
+    setConfirmPurge(false);
     qc.invalidateQueries({ queryKey: ["owner-errors"] });
   }
+
   return (
     <div>
       <div className="mb-4 flex flex-wrap items-center gap-3">
-        <label className="flex items-center gap-2 text-sm">
+        <select
+          value={sourceFilter}
+          onChange={(e) => setSourceFilter(e.target.value)}
+          className="h-9 rounded-xl border border-border bg-card px-3 text-xs font-medium"
+        >
+          <option value="">Todos los orígenes</option>
+          <option value="server">Servidor</option>
+          <option value="client">Navegador</option>
+        </select>
+        <label className="flex items-center gap-2 text-xs">
           <input type="checkbox" checked={all} onChange={(e) => setAll(e.target.checked)} />
           Incluir resueltos
         </label>
-        {data.some((e) => !e.resolved) && (
-          <button
-            onClick={() => resolve(data.filter((e) => !e.resolved).map((e) => e.id))}
-            className="rounded-full border border-border px-4 py-2 text-xs font-semibold"
-          >
+        {rows.some((e) => !e.resolved) && (
+          <Button size="sm" variant="outline" onClick={() => resolve(rows.filter((e) => !e.resolved).map((e) => e.id))}>
             Marcar todos como resueltos
-          </button>
+          </Button>
         )}
-        <button
-          onClick={purge}
-          className="rounded-full border border-border px-4 py-2 text-xs font-semibold"
-        >
+        <Button size="sm" variant="outline" onClick={() => setConfirmPurge(true)}>
           Limpiar resueltos
-        </button>
+        </Button>
       </div>
       {isLoading ? (
         <p className="text-sm text-muted-foreground">Cargando…</p>
-      ) : data.length === 0 ? (
-        <p className="rounded-xl bg-muted/50 p-5 text-sm text-muted-foreground">
-          Sin errores registrados. 🎉
-        </p>
+      ) : rows.length === 0 ? (
+        <EmptyState compact icon={CheckCircle2} title="Sin errores pendientes" description="La plataforma opera sin incidencias abiertas." />
       ) : (
-        <ul className="divide-y divide-border rounded-xl border border-border bg-card">
-          {data.map((e) => (
+        <ul className="divide-y divide-border rounded-2xl border border-border bg-card shadow-soft">
+          {rows.map((e) => (
             <li key={e.id} className={`px-4 py-3 text-sm ${e.resolved ? "opacity-60" : ""}`}>
               <div className="flex flex-wrap items-center gap-3">
                 <span
-                  className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${e.source === "server" ? "bg-amber-100 text-amber-800" : "bg-destructive/10 text-destructive"}`}
+                  className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
+                    e.source === "server" ? "bg-warning-soft text-warning-foreground" : "bg-destructive/10 text-destructive"
+                  }`}
                 >
                   {e.source === "server" ? "Servidor" : "Navegador"}
                 </span>
                 <button
                   onClick={() => setOpen(open === e.id ? null : e.id)}
-                  className="min-w-0 flex-1 truncate text-left font-medium"
+                  className="min-w-0 flex-1 truncate text-left font-medium hover:text-primary"
                 >
                   {e.message}
                 </button>
@@ -451,30 +507,47 @@ function Errors() {
                   {fmt(e.created_at)} · {e.route || "—"}
                 </small>
                 {!e.resolved && (
-                  <button
-                    onClick={() => resolve([e.id])}
-                    className="rounded-full border border-border px-3 py-1 text-xs"
-                  >
+                  <Button size="sm" variant="outline" onClick={() => resolve([e.id])}>
                     Resuelto
-                  </button>
+                  </Button>
                 )}
               </div>
               {open === e.id && (
-                <pre className="mt-2 max-h-64 overflow-auto rounded-lg bg-muted p-3 text-[11px] whitespace-pre-wrap">
-                  {[
-                    e.stack,
-                    JSON.stringify(e.context, null, 2),
-                    e.user_agent,
-                    e.user_id ? `usuario: ${e.user_id}` : "",
-                  ]
-                    .filter(Boolean)
-                    .join("\n\n")}
-                </pre>
+                <div className="relative mt-2">
+                  <button
+                    onClick={() => {
+                      navigator.clipboard?.writeText(e.stack || e.message);
+                      toast.success("Traza copiada");
+                    }}
+                    className="absolute right-2 top-2 inline-flex items-center gap-1 rounded-lg border border-border bg-card px-2 py-1 text-[10px] font-semibold"
+                  >
+                    <Copy className="h-3 w-3" /> Copiar
+                  </button>
+                  <pre className="max-h-64 overflow-auto rounded-xl bg-band p-3 pr-20 font-mono-ui text-[11px] whitespace-pre-wrap">
+                    {[
+                      e.stack,
+                      JSON.stringify(e.context, null, 2),
+                      e.user_agent,
+                      e.user_id ? `usuario: ${e.user_id}` : "",
+                    ]
+                      .filter(Boolean)
+                      .join("\n\n")}
+                  </pre>
+                </div>
               )}
             </li>
           ))}
         </ul>
       )}
+      <ConfirmDialog
+        open={confirmPurge}
+        onOpenChange={setConfirmPurge}
+        title="¿Eliminar errores ya resueltos?"
+        description="Se limpiará el historial de incidencias marcadas como resueltas."
+        confirmLabel="Limpiar resueltos"
+        destructive
+        onConfirm={doPurge}
+      />
     </div>
   );
 }
@@ -489,6 +562,7 @@ type EmailCfg = {
   fromName?: string;
   enabled?: boolean;
 };
+
 const settingsQuery = {
   queryKey: ["owner-settings"],
   queryFn: async () =>
@@ -503,13 +577,16 @@ function EmailSettings() {
   const [cfg, setCfg] = useState<EmailCfg>({});
   const [to, setTo] = useState("");
   const [busy, setBusy] = useState(false);
+
   useEffect(() => {
     if (data) setCfg({ enabled: true, ...(data["email"] as EmailCfg), pass: "" });
   }, [data]);
   useEffect(() => {
     if (me?.email && !to) setTo(me.email);
   }, [me, to]);
+
   const set = (k: keyof EmailCfg, v: unknown) => setCfg((c) => ({ ...c, [k]: v }));
+
   async function save() {
     setBusy(true);
     const r = await supabase.rpc("owner_set_setting", {
@@ -524,6 +601,7 @@ function EmailSettings() {
     toast.success("Configuración de correo guardada");
     qc.invalidateQueries({ queryKey: ["owner-settings"] });
   }
+
   async function sendTest() {
     setBusy(true);
     try {
@@ -535,47 +613,32 @@ function EmailSettings() {
       setBusy(false);
     }
   }
+
   return (
     <div className="grid gap-6 lg:grid-cols-[1fr_340px]">
-      <div className="rounded-2xl border border-border bg-card p-5">
-        <h2 className="text-lg font-semibold">Servidor SMTP</h2>
-        <p className="mt-1 text-sm text-muted-foreground">
-          Campos vacíos usan la configuración del servidor (.env). Actualmente: AWS SES us-east-1.
-          La contraseña nunca se muestra; déjala vacía para conservar la guardada.
+      <div className="rounded-2xl border border-border bg-card p-5 shadow-soft">
+        <h2 className="text-base font-semibold">Servidor SMTP</h2>
+        <p className="mt-1 text-xs text-muted-foreground">
+          Campos vacíos usan la configuración del servidor (.env). La contraseña nunca se muestra; déjala vacía para conservar la guardada.
         </p>
         <div className="mt-4 grid gap-3 sm:grid-cols-2">
           <label className="text-xs font-semibold">
             Servidor
-            <input
-              className={input}
-              value={cfg.host ?? ""}
-              onChange={(e) => set("host", e.target.value)}
-              placeholder="email-smtp.us-east-1.amazonaws.com"
-            />
+            <input className={`${input} mt-1`} value={cfg.host ?? ""} onChange={(e) => set("host", e.target.value)} placeholder="email-smtp.us-east-1.amazonaws.com" />
           </label>
           <label className="text-xs font-semibold">
             Puerto
-            <input
-              className={input}
-              value={cfg.port ?? ""}
-              onChange={(e) => set("port", e.target.value)}
-              placeholder="465 (TLS) o 587 (STARTTLS)"
-            />
+            <input className={`${input} mt-1`} value={cfg.port ?? ""} onChange={(e) => set("port", e.target.value)} placeholder="465 (TLS) o 587 (STARTTLS)" />
           </label>
           <label className="text-xs font-semibold">
             Usuario SMTP
-            <input
-              className={input}
-              value={cfg.user ?? ""}
-              onChange={(e) => set("user", e.target.value)}
-              placeholder="(del servidor)"
-            />
+            <input className={`${input} mt-1`} value={cfg.user ?? ""} onChange={(e) => set("user", e.target.value)} placeholder="(del servidor)" />
           </label>
           <label className="text-xs font-semibold">
             Contraseña SMTP
             <input
               type="password"
-              className={input}
+              className={`${input} mt-1`}
               value={cfg.pass ?? ""}
               onChange={(e) => set("pass", e.target.value)}
               placeholder={cfg.pass_set ? "•••••••• (guardada)" : "(del servidor)"}
@@ -583,57 +646,30 @@ function EmailSettings() {
           </label>
           <label className="text-xs font-semibold">
             Remitente
-            <input
-              className={input}
-              value={cfg.from ?? ""}
-              onChange={(e) => set("from", e.target.value)}
-              placeholder="no-reply@convertia.dev"
-            />
+            <input className={`${input} mt-1`} value={cfg.from ?? ""} onChange={(e) => set("from", e.target.value)} placeholder="no-reply@convertia.dev" />
           </label>
           <label className="text-xs font-semibold">
             Nombre del remitente
-            <input
-              className={input}
-              value={cfg.fromName ?? ""}
-              onChange={(e) => set("fromName", e.target.value)}
-              placeholder="Campus Vivo · Convertia"
-            />
+            <input className={`${input} mt-1`} value={cfg.fromName ?? ""} onChange={(e) => set("fromName", e.target.value)} placeholder="Campus Vivo · Convertia" />
           </label>
         </div>
-        <label className="mt-4 flex items-center gap-2 text-sm">
-          <input
-            type="checkbox"
-            checked={cfg.enabled !== false}
-            onChange={(e) => set("enabled", e.target.checked)}
-          />
+        <label className="mt-4 flex items-center gap-2 text-xs font-medium">
+          <input type="checkbox" checked={cfg.enabled !== false} onChange={(e) => set("enabled", e.target.checked)} />
           Envío de correos activo
         </label>
-        <button
-          disabled={busy}
-          onClick={save}
-          className="mt-4 rounded-full bg-primary px-5 py-2.5 text-sm font-semibold text-primary-foreground disabled:opacity-50"
-        >
-          Guardar
-        </button>
+        <Button className="mt-4" disabled={busy} onClick={save}>
+          Guardar SMTP
+        </Button>
       </div>
-      <div className="rounded-2xl border border-border bg-card p-5">
-        <h2 className="text-lg font-semibold">Probar envío</h2>
-        <p className="mt-1 text-sm text-muted-foreground">
-          Envía un correo de prueba con la configuración guardada.
+      <div className="rounded-2xl border border-border bg-card p-5 shadow-soft">
+        <h2 className="text-base font-semibold">Probar envío</h2>
+        <p className="mt-1 text-xs text-muted-foreground">
+          Envía un correo de verificación con la configuración guardada.
         </p>
-        <input
-          className={`${input} mt-4`}
-          value={to}
-          onChange={(e) => setTo(e.target.value)}
-          aria-label="Destinatario de prueba"
-        />
-        <button
-          disabled={busy || !to}
-          onClick={sendTest}
-          className="mt-3 w-full rounded-full border border-primary px-5 py-2.5 text-sm font-semibold text-primary disabled:opacity-50"
-        >
+        <input className={`${input} mt-4`} value={to} onChange={(e) => setTo(e.target.value)} aria-label="Destinatario de prueba" />
+        <Button variant="outline" className="mt-3 w-full" disabled={busy || !to} onClick={sendTest}>
           {busy ? "Enviando…" : "Enviar correo de prueba"}
-        </button>
+        </Button>
       </div>
     </div>
   );
@@ -648,9 +684,13 @@ function GeneralSettings() {
     if (v) setTemp(v);
   }, [data]);
   async function save() {
+    if (temp.trim().length < 8) {
+      toast.error("La contraseña temporal debe tener al menos 8 caracteres");
+      return;
+    }
     const r = await supabase.rpc("owner_set_setting", {
       _key: "passwords",
-      _value: { temp_password: temp },
+      _value: { temp_password: temp.trim() },
     });
     if (r.error) {
       toast.error(r.error.message);
@@ -660,28 +700,23 @@ function GeneralSettings() {
     qc.invalidateQueries({ queryKey: ["owner-settings"] });
   }
   return (
-    <div className="max-w-xl rounded-2xl border border-border bg-card p-5">
-      <h2 className="flex items-center gap-2 text-lg font-semibold">
-        <KeyRound className="h-5 w-5 text-primary" />
-        Contraseña temporal por defecto
+    <div className="max-w-xl rounded-2xl border border-border bg-card p-5 shadow-soft">
+      <h2 className="flex items-center gap-2 text-base font-semibold">
+        <KeyRound className="h-4 w-4 text-primary" /> Contraseña temporal por defecto
       </h2>
-      <p className="mt-1 text-sm text-muted-foreground">
-        Se propone al restablecer contraseñas desde «Contraseñas». Quien la reciba debe cambiarla en
-        su primer ingreso.
+      <p className="mt-1 text-xs text-muted-foreground">
+        Se propone al restablecer contraseñas desde «Contraseñas». Debe tener al menos 8 caracteres.
       </p>
       <div className="mt-4 flex gap-3">
         <input
-          className={`${input} font-mono`}
+          className={`${input} font-mono-ui`}
           value={temp}
           onChange={(e) => setTemp(e.target.value)}
           aria-label="Contraseña temporal"
         />
-        <button
-          onClick={save}
-          className="rounded-full bg-primary px-5 text-sm font-semibold text-primary-foreground"
-        >
+        <Button disabled={temp.trim().length < 8} onClick={save}>
           Guardar
-        </button>
+        </Button>
       </div>
     </div>
   );

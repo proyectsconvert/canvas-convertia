@@ -43,6 +43,15 @@
   --color-gold: var(--gold);
   --color-band: var(--band);
   --color-surface: var(--surface);
+  --color-success: var(--success);
+  --color-success-foreground: var(--success-foreground);
+  --color-success-soft: var(--success-soft);
+  --color-warning: var(--warning);
+  --color-warning-foreground: var(--warning-foreground);
+  --color-warning-soft: var(--warning-soft);
+  --color-info: var(--info);
+  --color-info-foreground: var(--info-foreground);
+  --color-info-soft: var(--info-soft);
 }
 
 :root {
@@ -63,6 +72,15 @@
   --accent-foreground: oklch(0.38 0.08 175);
   --destructive: oklch(0.58 0.2 27);
   --destructive-foreground: oklch(0.98 0 0);
+  --success: oklch(0.52 0.14 155);
+  --success-foreground: oklch(0.99 0.005 155);
+  --success-soft: oklch(0.95 0.04 155);
+  --warning: oklch(0.66 0.16 70);
+  --warning-foreground: oklch(0.26 0.05 60);
+  --warning-soft: oklch(0.96 0.045 80);
+  --info: oklch(0.52 0.12 235);
+  --info-foreground: oklch(0.99 0.005 235);
+  --info-soft: oklch(0.95 0.03 235);
   --border: oklch(0.925 0.006 210);
   --input: oklch(0.91 0.008 210);
   --ring: oklch(0.62 0.11 175);
@@ -79,6 +97,74 @@
   --surface: oklch(1 0 0);
   --sidebar-bg: oklch(0.99 0.002 210);
   --shadow-soft: 0 1px 2px color-mix(in oklab, var(--deep) 6%, transparent), 0 8px 24px -16px color-mix(in oklab, var(--deep) 25%, transparent);
+}
+
+.dark {
+  --background: oklch(0.145 0.015 215);
+  --foreground: oklch(0.95 0.008 200);
+  --card: oklch(0.19 0.016 215);
+  --card-foreground: oklch(0.95 0.008 200);
+  --popover: oklch(0.21 0.018 215);
+  --popover-foreground: oklch(0.95 0.008 200);
+  --primary: oklch(0.68 0.13 172);
+  --primary-foreground: oklch(0.14 0.025 180);
+  --secondary: oklch(0.24 0.02 210);
+  --secondary-foreground: oklch(0.92 0.01 195);
+  --muted: oklch(0.24 0.016 215);
+  --muted-foreground: oklch(0.73 0.015 210);
+  --accent: oklch(0.25 0.045 175);
+  --accent-foreground: oklch(0.86 0.1 172);
+  --destructive: oklch(0.65 0.2 25);
+  --destructive-foreground: oklch(0.98 0 0);
+  --success: oklch(0.72 0.15 155);
+  --success-foreground: oklch(0.14 0.03 155);
+  --success-soft: oklch(0.24 0.055 155);
+  --warning: oklch(0.78 0.15 75);
+  --warning-foreground: oklch(0.92 0.08 80);
+  --warning-soft: oklch(0.27 0.055 72);
+  --info: oklch(0.74 0.13 230);
+  --info-foreground: oklch(0.14 0.03 230);
+  --info-soft: oklch(0.25 0.05 235);
+  --border: oklch(0.29 0.018 215);
+  --input: oklch(0.32 0.02 215);
+  --ring: oklch(0.68 0.13 172);
+  --deep: oklch(0.175 0.028 205);
+  --deep-foreground: oklch(0.95 0.01 190);
+  --mint: oklch(0.24 0.045 175);
+  --leaf: oklch(0.74 0.14 170);
+  --sage: oklch(0.24 0.035 180);
+  --sky: oklch(0.24 0.045 235);
+  --sand: oklch(0.26 0.04 75);
+  --peach: oklch(0.26 0.045 45);
+  --gold: oklch(0.8 0.13 75);
+  --band: oklch(0.17 0.015 215);
+  --surface: oklch(0.21 0.016 215);
+  --sidebar-bg: oklch(0.13 0.015 215);
+  --shadow-soft: 0 1px 2px rgba(0, 0, 0, 0.45), 0 10px 28px -14px rgba(0, 0, 0, 0.65);
+}
+
+/* Dark-mode legibility safeguards so headings, badges, native controls, and editorial docs stay crisp */
+.dark .text-deep {
+  color: var(--foreground);
+}
+.dark .bg-white.text-deep,
+.dark .bg-leaf.text-deep {
+  color: #0e241f;
+}
+.dark select,
+.dark input,
+.dark textarea {
+  color-scheme: dark;
+}
+.dark .doc-prose h1,
+.dark .doc-prose h2,
+.dark .doc-prose th,
+.dark .doc-prose blockquote {
+  color: var(--foreground);
+}
+.dark .doc-prose pre {
+  background: oklch(0.12 0.018 215);
+  border: 1px solid var(--border);
 }
 
 @layer base {
@@ -139,3 +225,111 @@
 /* Wide tables and code scroll inside their card instead of pushing the layout. */
 @utility scroll-x { overflow-x: auto; -webkit-overflow-scrolling: touch; }
 .font-mono-ui { font-family: var(--font-mono); }
+
+/* Editorial prose styling for rich document previews (TXT, Markdown, DOCX). */
+.doc-prose {
+  color: var(--foreground);
+  font-size: 15px;
+  line-height: 1.75;
+}
+.doc-prose > *:first-child { margin-top: 0; }
+.doc-prose > *:last-child { margin-bottom: 0; }
+.doc-prose h1 {
+  font-size: 1.75rem;
+  font-weight: 700;
+  line-height: 1.25;
+  margin-top: 1.75rem;
+  margin-bottom: 0.75rem;
+  padding-bottom: 0.5rem;
+  border-bottom: 1px solid var(--border);
+  color: var(--deep);
+}
+.doc-prose h2 {
+  font-size: 1.35rem;
+  font-weight: 600;
+  line-height: 1.3;
+  margin-top: 1.5rem;
+  margin-bottom: 0.6rem;
+  color: var(--deep);
+}
+.doc-prose h3 {
+  font-size: 1.1rem;
+  font-weight: 600;
+  margin-top: 1.25rem;
+  margin-bottom: 0.45rem;
+  color: var(--primary);
+}
+.doc-prose p { margin: 0.75rem 0; }
+.doc-prose ul, .doc-prose ol { margin: 0.75rem 0; padding-left: 1.5rem; }
+.doc-prose ul { list-style: disc; }
+.doc-prose ol { list-style: decimal; }
+.doc-prose li { margin: 0.35rem 0; }
+.doc-prose blockquote {
+  margin: 1rem 0;
+  padding: 0.75rem 1rem;
+  border-left: 3px solid var(--primary);
+  background: var(--mint);
+  border-radius: 0 0.75rem 0.75rem 0;
+  color: var(--deep);
+}
+.doc-prose code {
+  font-family: var(--font-mono);
+  font-size: 0.85em;
+  background: var(--muted);
+  padding: 0.15rem 0.38rem;
+  border-radius: 0.35rem;
+}
+.doc-prose pre {
+  margin: 1rem 0;
+  padding: 1rem 1.25rem;
+  border-radius: 0.75rem;
+  background: var(--deep);
+  color: var(--deep-foreground);
+  overflow-x: auto;
+  font-family: var(--font-mono);
+  font-size: 0.85rem;
+  line-height: 1.6;
+}
+.doc-prose pre code { background: transparent; padding: 0; color: inherit; }
+.doc-prose table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 1rem 0;
+  font-size: 0.875rem;
+  border: 1px solid var(--border);
+  border-radius: 0.5rem;
+  overflow: hidden;
+}
+.doc-prose th, .doc-prose td {
+  border: 1px solid var(--border);
+  padding: 0.55rem 0.75rem;
+  text-align: left;
+  vertical-align: top;
+}
+.doc-prose th {
+  background: var(--band);
+  font-weight: 600;
+  color: var(--deep);
+}
+.doc-prose tr:nth-child(even) td { background: color-mix(in oklab, var(--band) 55%, transparent); }
+.doc-prose hr { border: 0; border-top: 1px solid var(--border); margin: 1.5rem 0; }
+.doc-prose a { color: var(--primary); text-decoration: underline; text-underline-offset: 2px; }
+.doc-prose img { border-radius: 0.75rem; margin: 1rem auto; box-shadow: var(--shadow-soft); }
+
+/* Duolingo-style tactile 3D button lift for interactive review controls. */
+.duo-option {
+  box-shadow: 0 3px 0 0 var(--border);
+  transition: transform 120ms ease, box-shadow 120ms ease, border-color 120ms ease, background-color 120ms ease;
+}
+.duo-option:active:not(:disabled) {
+  transform: translateY(2px);
+  box-shadow: 0 1px 0 0 var(--border);
+}
+.duo-cta {
+  box-shadow: 0 4px 0 0 color-mix(in oklab, var(--deep) 45%, transparent);
+  transition: transform 120ms ease, box-shadow 120ms ease;
+}
+.duo-cta:active:not(:disabled) {
+  transform: translateY(2px);
+  box-shadow: 0 1px 0 0 color-mix(in oklab, var(--deep) 45%, transparent);
+}

@@ -3,6 +3,7 @@ import { courseProgress, csvCell } from "@/lib/progress";
 import { supabase } from "@/integrations/supabase/client";
 
 export const ROLE_LABEL: Record<string, string> = {
+  owner: "Owner",
   super_admin: "Súper administrador",
   admin: "Administrador",
   gerente: "Gerente",
@@ -66,6 +67,37 @@ export const ACTIONS = [
   { key: "configure_campaign", label: "Configurar campañas y rutas" },
 ] as const;
 
+export const COURSE_ASSIGNMENT_ACTIONS = [
+  { key: "course_receive_assigned", label: "Recibir cursos asignados" },
+  { key: "course_receive_institutional", label: "Recibir cursos institucionales" },
+  { key: "course_receive_catalog", label: "Ver cursos en Mi aprendizaje y Repaso" },
+  { key: "course_assign_roles", label: "Asignar cursos a múltiples roles" },
+] as const;
+
+export type CourseReceiveScope = "assigned" | "institutional" | "catalog";
+
+/**
+ * Determines whether a user's role should receive/view courses as a learner in
+ * Página principal, Mi aprendizaje, and Repaso.
+ * - Owner and Súper administrador default to FALSE (management/authoring only) unless
+ *   explicitly enabled in Permisos por rol -> Asignación de cursos.
+ * - Other roles default to TRUE unless explicitly turned off in Permisos por rol.
+ */
+export function canReceiveCourses(
+  me: { isOwner: boolean; isSuper: boolean; permissions: Set<string>; hasCoursePermMatrix?: boolean } | undefined,
+  scope: CourseReceiveScope = "catalog",
+): boolean {
+  if (!me) return false;
+  const action = `course_receive_${scope}`;
+  if (me.hasCoursePermMatrix) {
+    return me.permissions.has(action);
+  }
+  // Pre-migration fallback: if the key is explicitly in permissions, respect it;
+  // otherwise Owner and Super Admin are management-only and all other roles receive courses.
+  if (me.permissions.has(action)) return true;
+  return !(me.isOwner || me.isSuper);
+}
+
 export const KIND_LABEL: Record<string, string> = {
   course: "Curso",
   quiz: "Quiz",
@@ -90,21 +122,35 @@ export const meQuery = queryOptions({
     const user = s.session?.user;
     if (!user) throw new Error("Sesión expirada");
     const id = user.id;
-    const [{ data: profile }, { data: roles }, { data: perms }, { data: roleDefs }] = await Promise.all([
+    const [{ data: profile }, { data: roles }, { data: perms }, { data: roleDefs }, { data: coursePermProbe }] = await Promise.all([
       supabase.from("profiles").select("*").eq("id", id).maybeSingle(),
       supabase.from("user_roles").select("role").eq("user_id", id),
       supabase.rpc("my_permissions"),
       supabase.from("roles").select("*").order("sort").order("label"),
+      supabase.from("role_permissions").select("action").eq("action", "course_receive_catalog").limit(1),
     ]);
     syncRoles(roleDefs ?? []);
     const roleList = (roles ?? []).map((r) => r.role as string);
     roleList.sort((a, b) => ROLES.indexOf(a) - ROLES.indexOf(b));
     const permissions = new Set<string>((perms as string[] | null) ?? []);
+    const hasCoursePermMatrix = (coursePermProbe?.length ?? 0) > 0;
     const isOwner = roleList.includes("owner");
     const isSuper = isOwner || roleList.includes("super_admin");
     const isAdmin = permissions.has("manage_users");
     const isStaff = permissions.has("tab_reportes") || permissions.has("tab_dashboard") || isAdmin;
-    return { id, email: user.email ?? "", profile, roles: roleList, permissions, isOwner, isSuper, isAdmin, isStaff, mustChangePassword: !!profile?.must_change_password };
+    return {
+      id,
+      email: user.email ?? "",
+      profile,
+      roles: roleList,
+      permissions,
+      hasCoursePermMatrix,
+      isOwner,
+      isSuper,
+      isAdmin,
+      isStaff,
+      mustChangePassword: !!profile?.must_change_password,
+    };
   },
 });
 export type Me = Awaited<ReturnType<NonNullable<typeof meQuery.queryFn>>>;
