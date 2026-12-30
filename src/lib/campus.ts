@@ -159,7 +159,7 @@ export const campaignsQuery = queryOptions({
   queryKey: ["campaigns"],
   queryFn: async () => {
     const [countries, campaigns] = await Promise.all([
-      supabase.from("countries").select("*").order("sort"),
+      supabase.from("countries").select("*").eq("active", true).order("sort"),
       supabase.from("campaigns").select("*").eq("active", true).order("name"),
     ]);
     return { countries: must(countries), campaigns: must(campaigns) };
@@ -188,12 +188,13 @@ export const coursesQuery = queryOptions({
   queryFn: async () => {
     const { data, error } = await supabase
       .from("courses")
-      .select("*, campaigns(name), course_modules(id, lessons(id)), quiz_questions(id)")
+      .select("*, campaigns(name, active), course_modules(id, lessons(id)), quiz_questions(id)")
       .eq("is_template", false)
       .order("sort")
       .order("updated_at");
     if (error) throw error;
-    return (data ?? []).map((c) => ({
+    // Archived campaigns are hidden everywhere, also for the super admin who can still read them.
+    return (data ?? []).filter((c) => c.campaigns?.active !== false).map((c) => ({
       ...c,
       lessonIds: c.course_modules.flatMap((m) => m.lessons.map((l) => l.id)),
       questionCount: c.quiz_questions.length,
@@ -230,7 +231,9 @@ export const myLearningQuery = (userId: string) =>
 export const documentsQuery = queryOptions({
   queryKey: ["documents"],
   queryFn: async () =>
-    must(await supabase.from("documents").select("*, campaigns(name)").order("created_at", { ascending: false })),
+    must(
+      await supabase.from("documents").select("*, campaigns(name, active)").order("created_at", { ascending: false }),
+    ).filter((d) => d.campaigns?.active !== false),
 });
 
 export const certificateTemplatesQuery = queryOptions({

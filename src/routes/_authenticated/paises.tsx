@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
-import { Building2, Globe2, Link2, Palette, Plus, RotateCcw, Save, Upload } from "lucide-react";
+import { Building2, Globe2, Link2, Palette, Plus, RotateCcw, Save, Trash2, Upload } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import type { Json } from "@/integrations/supabase/types";
@@ -17,6 +17,8 @@ import {
 import { requirePerm, warm } from "@/lib/guard";
 import { PageHead } from "@/components/campus/AppShell";
 import { BRAND_ICONS, CampaignMark, Flag } from "@/components/campus/Marks";
+import { ConfirmDialog } from "@/components/campus/UiPrimitives";
+import { errorMessage } from "@/lib/errors";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
@@ -71,6 +73,21 @@ function Accounts() {
   const [logoLink, setLogoLink] = useState("");
   const [busy, setBusy] = useState(false);
 
+  const [removing, setRemoving] = useState<{
+    kind: "country" | "campaign";
+    id: string;
+    name: string;
+    count: number;
+  } | null>(null);
+  const { data: archived = [] } = useQuery({
+    queryKey: ["campaigns", "archived"],
+    enabled: !!me?.isSuper,
+    queryFn: async () => {
+      const r = await supabase.from("campaigns").select("id, name, country_code").eq("active", false).order("name");
+      if (r.error) throw r.error;
+      return r.data;
+    },
+  });
   const [newAccount, setNewAccount] = useState("");
   const [campaignDrafts, setCampaignDrafts] = useState<Record<string, CampaignVisualDraft>>({});
   const [newCamp, setNewCamp] = useState({
@@ -133,7 +150,7 @@ function Accounts() {
       await refresh();
       toast.success("Identidad visual guardada y aplicada a toda la plataforma y certificados");
     } catch (e) {
-      toast.error(e instanceof Error ? e.message : "No se pudo guardar");
+      toast.error(errorMessage(e, "No se pudo guardar"));
     } finally {
       setBusy(false);
     }
@@ -275,6 +292,7 @@ function Accounts() {
       name: countryForm.name.trim(),
       logo_url: countryForm.logo_url.trim() || null,
       icon: countryForm.icon || null,
+      active: true, // re-adding an archived country brings it back
       sort: camp?.countries.length ?? 0,
     });
     if (r.error && /column|schema/i.test(r.error.message)) {
@@ -292,6 +310,42 @@ function Accounts() {
     await refresh();
     toast.success(`País ${countryForm.name.trim()} guardado`);
     setCountryForm({ code: "", name: "", logo_url: "", icon: "" });
+  }
+
+  async function confirmRemove() {
+    if (!removing) return;
+    setBusy(true);
+    try {
+      let archivedOnly: boolean;
+      if (removing.kind === "country") {
+        const r = await supabase.rpc("remove_country", { _code: removing.id });
+        if (r.error) throw r.error;
+        archivedOnly = (r.data as { result: string }).result === "archived";
+      } else {
+        const r = await supabase.rpc("remove_campaign", { _campaign: removing.id });
+        if (r.error) throw r.error;
+        archivedOnly = r.data === "archived";
+      }
+      await refresh();
+      toast.success(
+        archivedOnly ? `${removing.name} tenía contenido: quedó en el archivo, oculto` : `${removing.name}: eliminado`,
+      );
+      setRemoving(null);
+    } catch (e) {
+      toast.error(errorMessage(e, "No se pudo eliminar"));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function restoreCampaign(id: string, label: string) {
+    const r = await supabase.rpc("restore_campaign", { _campaign: id });
+    if (r.error) {
+      toast.error(r.error.message);
+      return;
+    }
+    await refresh();
+    toast.success(`${label}: campaña restaurada`);
   }
 
   const tenantCampaigns = (camp?.campaigns ?? []).filter((c) => c.tenant_id === tenant?.id);
@@ -542,6 +596,16 @@ function Accounts() {
                           <Save className="h-3.5 w-3.5" /> Guardar
                         </Button>
                       )}
+                      {me?.isSuper && (
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          className="text-destructive hover:bg-destructive/10 hover:text-destructive"
+                          onClick={() => setRemoving({ kind: "campaign", id: c.id, name: c.name, count: 0 })}
+                        >
+                          <Trash2 className="h-3.5 w-3.5" /> Eliminar
+                        </Button>
+                      )}
                     </div>
 
                     {me?.isSuper && (
@@ -673,21 +737,30 @@ function Accounts() {
                       </span>
                     )}
                     {me?.isSuper && (
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        className="ml-auto"
-                        onClick={() =>
-                          setCountryForm({
-                            code: c.code,
-                            name: c.name,
-                            logo_url: c.logo_url ?? "",
-                            icon: c.icon ?? "",
-                          })
-                        }
-                      >
-                        Editar
-                      </Button>
+                      <div className="ml-auto flex items-center gap-2">
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          onClick={() =>
+                            setCountryForm({
+                              code: c.code,
+                              name: c.name,
+                              logo_url: c.logo_url ?? "",
+                              icon: c.icon ?? "",
+                            })
+                          }
+                        >
+                          Editar
+                        </Button>
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          className="text-destructive hover:bg-destructive/10 hover:text-destructive"
+                          onClick={() => setRemoving({ kind: "country", id: c.code, name: c.name, count })}
+                        >
+                          <Trash2 className="h-3.5 w-3.5" /> Eliminar
+                        </Button>
+                      </div>
                     )}
                   </div>
                 );
@@ -750,6 +823,43 @@ function Accounts() {
           </div>
         </TabsContent>
       </Tabs>
+
+      {me?.isSuper && archived.length > 0 && (
+        <section className="mt-6 rounded-2xl border border-border bg-card p-5 shadow-soft">
+          <h2 className="text-base font-semibold">Campañas archivadas ({archived.length})</h2>
+          <p className="text-xs text-muted-foreground">
+            Tenían contenido al eliminarse, así que se conservan ocultas. Al restaurar una, también vuelve su país.
+          </p>
+          <ul className="mt-3 divide-y divide-border">
+            {archived.map((c) => (
+              <li key={c.id} className="flex items-center gap-3 py-2.5 text-sm">
+                <Flag code={c.country_code} />
+                <span className="flex-1 font-medium">{c.name}</span>
+                <Button size="sm" variant="outline" onClick={() => restoreCampaign(c.id, c.name)}>
+                  <RotateCcw className="h-3.5 w-3.5" /> Restaurar
+                </Button>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      <ConfirmDialog
+        open={!!removing}
+        onOpenChange={(open) => !open && setRemoving(null)}
+        title={`¿Eliminar ${removing?.kind === "country" ? "el país" : "la campaña"} ${removing?.name ?? ""}?`}
+        description={
+          removing?.kind === "country" && removing.count > 0
+            ? `Se eliminará con sus ${removing.count} campaña(s). Las que tengan cursos, documentos o rutas no se borran: quedan archivadas y ocultas, y puedes restaurarlas aquí.`
+            : removing?.kind === "country"
+              ? "No tiene campañas activas; se eliminará de la lista."
+              : "Si está vacía se elimina de forma definitiva. Si tiene cursos, documentos o rutas queda archivada y oculta, y puedes restaurarla aquí."
+        }
+        confirmLabel="Eliminar"
+        destructive
+        busy={busy}
+        onConfirm={confirmRemove}
+      />
     </div>
   );
 }

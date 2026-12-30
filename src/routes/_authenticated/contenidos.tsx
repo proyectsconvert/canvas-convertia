@@ -191,14 +191,19 @@ function Documents() {
   const usage = useQuery({
     queryKey: ["document-usage"],
     queryFn: async () => {
-      const r = await supabase.from("lessons").select("document_id, course_modules(courses(title))").not("document_id", "is", null);
+      const r = await supabase
+        .from("lessons")
+        .select("document_id, lesson_documents(document_id), course_modules(courses(title))");
       if (r.error) throw r.error;
       const map = new Map<string, string[]>();
       for (const l of r.data ?? []) {
         const t = (l.course_modules as { courses: { title: string } | null } | null)?.courses?.title ?? "Curso";
-        const arr = map.get(l.document_id!) ?? [];
-        if (!arr.includes(t)) arr.push(t);
-        map.set(l.document_id!, arr);
+        for (const id of [l.document_id, ...l.lesson_documents.map((d) => d.document_id)]) {
+          if (!id) continue;
+          const arr = map.get(id) ?? [];
+          if (!arr.includes(t)) arr.push(t);
+          map.set(id, arr);
+        }
       }
       return map;
     },

@@ -34,7 +34,7 @@ function shell({ appUrl, preheader, title, body }: Shell) {
     <tr><td style="padding:20px 8px 0 8px;font-family:'SFMono-Regular',Consolas,monospace;font-size:11px;line-height:17px;color:#5f8277;text-align:center;">
       Campus Vivo · Convertia · ${year}<br>
       Mensaje automático: no respondas a este correo.<br>
-      Información propiedad de Convertia. Uso o publicación no permitidos sin autorización expresa.
+      Información propiedad de Convertia.
     </td></tr>
   </table>
 </td></tr></table>

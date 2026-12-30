@@ -300,7 +300,7 @@ export const generateStudyDeck = createServerFn({ method: "POST" })
         .single(),
       sb
         .from("course_modules")
-        .select("title, position, lessons(title, content, document_id, position)")
+        .select("title, position, lessons(title, content, document_id, position, lesson_documents(document_id))")
         .eq("course_id", data.courseId)
         .order("position"),
     ]);
@@ -322,6 +322,7 @@ export const generateStudyDeck = createServerFn({ method: "POST" })
       lessonParts.push(`## Módulo: ${m.title}`);
       for (const l of sortedLessons) {
         if (l.document_id) docIds.add(l.document_id);
+        for (const d of l.lesson_documents) docIds.add(d.document_id);
         lessonParts.push(`### ${l.title}\n${l.content || ""}`);
       }
     }

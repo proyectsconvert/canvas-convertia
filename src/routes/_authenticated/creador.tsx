@@ -5,10 +5,8 @@ import { useServerFn } from "@tanstack/react-start";
 import { motion } from "framer-motion";
 import { useEffect, useState } from "react";
 import {
-  ArrowDown,
   ArrowLeft,
   ArrowRight,
-  ArrowUp,
   Award,
   BookOpen,
   CheckCircle2,
@@ -62,6 +60,8 @@ import { useInstitution } from "@/lib/institution";
 import { validateQuestions } from "@/lib/ai.schemas";
 import { NoAccess, PageHead } from "@/components/campus/AppShell";
 import { ConfirmDialog, EmptyState } from "@/components/campus/UiPrimitives";
+import { QuestionList, emptyQuestion, type EditableQuestion } from "@/components/campus/QuestionFields";
+import { errorMessage } from "@/lib/errors";
 
 export const Route = createFileRoute("/_authenticated/creador")({
   beforeLoad: requirePerm("tab_creador"),
@@ -79,21 +79,21 @@ export const Route = createFileRoute("/_authenticated/creador")({
   component: Creator,
 });
 
-type Q = {
-  id?: string;
-  prompt: string;
-  qtype: "single" | "multiple" | "truefalse";
-  options: string[];
-  correct: number[];
-  explanation: string;
-};
+type Q = EditableQuestion;
 type L = {
   id?: string;
   title: string;
   content: string;
   document_id: string | null;
   video_url: string | null;
+  /** Files after the first one (document_id). */
+  extra_document_ids: string[];
+  quiz_pass_score: number;
+  quiz: Q[];
 };
+const lessonDocIds = (l: L) => [...(l.document_id ? [l.document_id] : []), ...l.extra_document_ids];
+const splitDocs = (ids: string[]) => ({ document_id: ids[0] ?? null, extra_document_ids: ids.slice(1) });
+const lessonExtras = () => ({ extra_document_ids: [] as string[], quiz_pass_score: 70, quiz: [] as Q[] });
 type M = { id?: string; title: string; lessons: L[] };
 
 const input =
@@ -205,6 +205,7 @@ function Creator() {
             ...l,
             document_id: mi === 0 && attached[li] ? attached[li] : null,
             video_url: null,
+            ...lessonExtras(),
           })),
         }));
         if (mods.length === 0 && attached.length > 0) {
@@ -217,6 +218,7 @@ function Creator() {
                 content: "Revisa este archivo antes de iniciar tu evaluación.",
                 document_id: docId,
                 video_url: null,
+                ...lessonExtras(),
               };
             }),
           });
@@ -225,7 +227,7 @@ function Creator() {
       } catch (e) {
         await supabase.from("courses").delete().eq("id", data.id);
         throw new Error(
-          `No se pudo guardar el contenido generado; no se creó el curso. ${e instanceof Error ? e.message : ""}`,
+          `No se pudo guardar el contenido generado; no se creó el curso. ${errorMessage(e, "")}`,
         );
       }
       if (extra?.assignRoles && extra.assignRoles.length > 0) {
@@ -347,7 +349,7 @@ function Creator() {
             <Button
               disabled={!tenantId}
               onClick={() =>
-                createBlank().catch((e) => toast.error(e instanceof Error ? e.message : "No se pudo crear"))
+                createBlank().catch((e) => toast.error(errorMessage(e, "No se pudo crear")))
               }
             >
               <Plus className="h-4 w-4" /> Nuevo curso
@@ -492,7 +494,7 @@ function Creator() {
                   <Button
                     disabled={!tenantId}
                     onClick={() =>
-                      createBlank().catch((e) => toast.error(e instanceof Error ? e.message : "No se pudo crear"))
+                      createBlank().catch((e) => toast.error(errorMessage(e, "No se pudo crear")))
                     }
                   >
                     <Plus className="h-4 w-4" /> Crear curso en blanco
@@ -595,7 +597,12 @@ function Editor({ courseId, onDeleted }: { courseId: string; onDeleted: () => vo
     queryFn: async () => {
       const [c, mods, qs] = await Promise.all([
         supabase.from("courses").select("*").eq("id", courseId).single(),
-        supabase.from("course_modules").select("*, lessons(*)").eq("course_id", courseId).order("position"),
+        supabase
+          .from("course_modules")
+          .select(
+            "*, lessons(*, lesson_documents(document_id, position), lesson_quiz_questions(*, lesson_quiz_keys(correct, explanation)))",
+          )
+          .eq("course_id", courseId).order("position"),
         supabase.from("quiz_questions").select("*").eq("course_id", courseId).order("position"),
       ]);
       for (const r of [c, mods, qs]) if (r.error) throw r.error;
@@ -631,7 +638,33 @@ function Editor({ courseId, onDeleted }: { courseId: string; onDeleted: () => vo
     setBaseline("");
     const { c, mods, qs, keys } = loaded.data;
     setMeta(c);
-    setModules(mods.map((m) => ({ id: m.id, title: m.title, lessons: [...m.lessons].sort((a, b) => a.position - b.position) })));
+    setModules(
+      mods.map((m) => ({
+        id: m.id,
+        title: m.title,
+        lessons: [...m.lessons]
+          .sort((a, b) => a.position - b.position)
+          .map((l) => ({
+            id: l.id,
+            title: l.title,
+            content: l.content,
+            document_id: l.document_id,
+            video_url: l.video_url,
+            extra_document_ids: [...l.lesson_documents].sort((a, b) => a.position - b.position).map((d) => d.document_id),
+            quiz_pass_score: l.quiz_pass_score,
+            quiz: [...l.lesson_quiz_questions]
+              .sort((a, b) => a.position - b.position)
+              .map((q) => ({
+                id: q.id,
+                prompt: q.prompt,
+                qtype: q.qtype as Q["qtype"],
+                options: q.options as string[],
+                correct: q.lesson_quiz_keys?.correct ?? [],
+                explanation: q.lesson_quiz_keys?.explanation ?? "",
+              })),
+          })),
+      })),
+    );
     setQuestions(
       qs.map((q) => {
         const k = keys.find((x) => x.question_id === q.id);
@@ -688,63 +721,70 @@ function Editor({ courseId, onDeleted }: { courseId: string; onDeleted: () => vo
       set("certificate_template_id", res.data.id);
       toast.success(`Plantilla «${preset.name}» activada y seleccionada para este curso`);
     } catch (e) {
-      toast.error(e instanceof Error ? e.message : "No se pudo activar la plantilla");
+      toast.error(errorMessage(e, "No se pudo activar la plantilla"));
     } finally {
       setInstallingPreset(null);
     }
   }
 
-  async function uploadLessonFile(mi: number, li: number, file: File | undefined) {
-    if (!file || !me || !tenantId) return;
-    const key = `${mi}-${li}`;
-    setUploadingLessonKey(key);
-    try {
-      if (file.size > maxBytesFor(file.name)) {
-        throw new Error(isAudioOrVideo(file.name) ? "El archivo supera 100 MB" : "El archivo supera 25 MB");
+  async function uploadLessonFiles(mi: number, li: number, files: File[]) {
+    if (!files.length || !me || !tenantId) return;
+    setUploadingLessonKey(`${mi}-${li}`);
+    // One failed file must not discard the others.
+    for (const file of files) {
+      try {
+        if (file.size > maxBytesFor(file.name)) {
+          throw new Error(isAudioOrVideo(file.name) ? "supera 100 MB" : "supera 25 MB");
+        }
+        const mime = inferMime(file);
+        const extracted = await extractText(file);
+        const path = `${meta?.campaign_id || "global"}/${crypto.randomUUID()}-${file.name.replace(/[^\w.-]/g, "_")}`;
+        const up = await supabase.storage.from("documents").upload(path, file, mime ? { contentType: mime } : {});
+        if (up.error) throw up.error;
+        const row = await supabase
+          .from("documents")
+          .insert({
+            title: file.name.replace(/\.[^.]+$/, "").slice(0, 200),
+            topic: meta?.title?.slice(0, 80) || "Curso",
+            campaign_id: meta?.campaign_id || null,
+            tenant_id: tenantId,
+            file_path: path,
+            mime,
+            size_bytes: file.size,
+            extracted_text: extracted,
+            created_by: me.id,
+          })
+          .select("id")
+          .single();
+        if (row.error) {
+          await supabase.storage.from("documents").remove([path]);
+          throw row.error;
+        }
+        setModules((prev) =>
+          prev.map((m, i) =>
+            i === mi
+              ? {
+                  ...m,
+                  lessons: m.lessons.map((l, j) =>
+                    j === li
+                      ? {
+                          ...l,
+                          ...splitDocs([...lessonDocIds(l), row.data.id]),
+                          title: l.title || file.name.replace(/\.[^.]+$/, ""),
+                        }
+                      : l,
+                  ),
+                }
+              : m,
+          ),
+        );
+        toast.success(`${file.name} subido y vinculado a la lección`);
+      } catch (e) {
+        toast.error(`${file.name}: ${errorMessage(e, "no se pudo subir")}`);
       }
-      const mime = inferMime(file);
-      const extracted = await extractText(file);
-      const path = `${meta?.campaign_id || "global"}/${crypto.randomUUID()}-${file.name.replace(/[^\w.-]/g, "_")}`;
-      const up = await supabase.storage.from("documents").upload(path, file, mime ? { contentType: mime } : {});
-      if (up.error) throw up.error;
-      const row = await supabase
-        .from("documents")
-        .insert({
-          title: file.name.replace(/\.[^.]+$/, "").slice(0, 200),
-          topic: meta?.title?.slice(0, 80) || "Curso",
-          campaign_id: meta?.campaign_id || null,
-          tenant_id: tenantId,
-          file_path: path,
-          mime,
-          size_bytes: file.size,
-          extracted_text: extracted,
-          created_by: me.id,
-        })
-        .select("id")
-        .single();
-      if (row.error) {
-        await supabase.storage.from("documents").remove([path]);
-        throw row.error;
-      }
-      setModules((prev) =>
-        prev.map((m, i) =>
-          i === mi
-            ? {
-                ...m,
-                lessons: m.lessons.map((l, j) =>
-                  j === li ? { ...l, document_id: row.data.id, title: l.title || file.name.replace(/\.[^.]+$/, "") } : l,
-                ),
-              }
-            : m,
-        ),
-      );
-      await qc.invalidateQueries({ queryKey: ["documents"] });
-      toast.success(`${file.name} subido y vinculado a la lección`);
-    } catch (e) {
-      toast.error(e instanceof Error ? e.message : "No se pudo subir el archivo");
-    } finally {
-      setUploadingLessonKey(null);
     }
+    await qc.invalidateQueries({ queryKey: ["documents"] });
+    setUploadingLessonKey(null);
   }
 
   async function moreQuestions() {
@@ -752,8 +792,8 @@ function Editor({ courseId, onDeleted }: { courseId: string; onDeleted: () => vo
     setGenerating(true);
     try {
       const stored = (meta.ai_context ?? {}) as { context?: string; sourceIds?: string[]; manualText?: string };
-      const lessonDocIds = modules.flatMap((m) => m.lessons.map((l) => l.document_id).filter(Boolean) as string[]);
-      const allSourceIds = [...new Set([...(stored.sourceIds ?? []), ...lessonDocIds])].filter((id) =>
+      const attachedIds = modules.flatMap((m) => m.lessons.flatMap(lessonDocIds));
+      const allSourceIds = [...new Set([...(stored.sourceIds ?? []), ...attachedIds])].filter((id) =>
         docs.some((d) => d.id === id && d.extracted_text.trim()),
       );
       const text = [
@@ -778,7 +818,7 @@ function Editor({ courseId, onDeleted }: { courseId: string; onDeleted: () => vo
       setQuestions((prev) => [...prev, ...draft.questions]);
       toast.success(`${draft.questions.length} preguntas agregadas al borrador`);
     } catch (e) {
-      toast.error(e instanceof Error ? e.message : "No se pudo generar");
+      toast.error(errorMessage(e, "No se pudo generar"));
     } finally {
       setGenerating(false);
     }
@@ -802,7 +842,7 @@ function Editor({ courseId, onDeleted }: { courseId: string; onDeleted: () => vo
       qc.invalidateQueries({ queryKey: ["study-decks"] });
       return true;
     } catch (e) {
-      toast.error(e instanceof Error ? e.message : "No se pudo generar el contenido interactivo");
+      toast.error(errorMessage(e, "No se pudo generar el contenido interactivo"));
       return false;
     } finally {
       setDeckBusy(false);
@@ -827,6 +867,15 @@ function Editor({ courseId, onDeleted }: { courseId: string; onDeleted: () => vo
     setSaving(true);
     try {
       validateQuestions(questions);
+      for (const l of modules.flatMap((m) => m.lessons)) {
+        try {
+          validateQuestions(l.quiz);
+        } catch {
+          throw new Error(
+            `El quiz de la lección «${l.title || "sin título"}» necesita enunciado, opciones y respuesta correcta en cada pregunta`,
+          );
+        }
+      }
       const { data: stamp, error } = await supabase.rpc("save_course_full", {
         _course: courseId,
         _expected: meta.updated_at,
@@ -854,7 +903,7 @@ function Editor({ courseId, onDeleted }: { courseId: string; onDeleted: () => vo
       toast.success("Cambios guardados");
       return true;
     } catch (e) {
-      toast.error(e instanceof Error ? e.message : "No se pudo guardar");
+      toast.error(errorMessage(e, "No se pudo guardar"));
       return false;
     } finally {
       setSaving(false);
@@ -912,18 +961,6 @@ function Editor({ courseId, onDeleted }: { courseId: string; onDeleted: () => vo
     toast.success("Curso eliminado");
     onDeleted();
   }
-
-  const moveQuestion = (idx: number, dir: -1 | 1) => {
-    const target = idx + dir;
-    if (target < 0 || target >= questions.length) return;
-    setQuestions((prev) => {
-      const next = [...prev];
-      const [item] = next.splice(idx, 1);
-      if (!item) return prev;
-      next.splice(target, 0, item);
-      return next;
-    });
-  };
 
   return (
     <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} className="min-w-0 space-y-5">
@@ -1113,7 +1150,6 @@ function Editor({ courseId, onDeleted }: { courseId: string; onDeleted: () => vo
                               : x,
                           ),
                         );
-                      const attachedDoc = scopedDocs.find((d) => d.id === l.document_id);
                       const lessonUploadBusy = uploadingLessonKey === `${mi}-${li}`;
                       return (
                         <div
@@ -1156,47 +1192,116 @@ function Editor({ courseId, onDeleted }: { courseId: string; onDeleted: () => vo
                             onChange={(e) => upd({ content: e.target.value })}
                             placeholder="Contenido explicativo de la lección…"
                           />
-                          <div className="flex flex-wrap items-center gap-2 rounded-xl border border-border bg-band/50 p-2.5">
-                            <FileText className="h-4 w-4 shrink-0 text-primary" />
-                            <select
-                              className="h-9 min-w-[200px] flex-1 rounded-lg border border-border bg-card px-2.5 text-xs"
-                              value={l.document_id ?? ""}
-                              onChange={(e) => upd({ document_id: e.target.value || null })}
-                            >
-                              <option value="">Sin archivo adjunto…</option>
-                              {scopedDocs.map((d) => (
-                                <option key={d.id} value={d.id}>
-                                  {d.title}
-                                </option>
-                              ))}
-                            </select>
-                            {attachedDoc && (
-                              <Button
-                                type="button"
-                                size="sm"
-                                variant="outline"
-                                onClick={() => openDocument(attachedDoc)}
+                          <div className="space-y-2 rounded-xl border border-border bg-band/50 p-2.5">
+                            {lessonDocIds(l).map((id) => {
+                              const doc = docs.find((d) => d.id === id);
+                              return (
+                                <div
+                                  key={id}
+                                  className="flex flex-wrap items-center gap-2 rounded-lg border border-border bg-card px-2.5 py-1.5"
+                                >
+                                  <FileText className="h-4 w-4 shrink-0 text-primary" />
+                                  <span className="min-w-0 flex-1 truncate text-xs font-medium">
+                                    {doc?.title ?? "Archivo no disponible"}
+                                  </span>
+                                  {doc && (
+                                    <Button type="button" size="sm" variant="outline" onClick={() => openDocument(doc)}>
+                                      <Eye className="h-3.5 w-3.5" /> Previsualizar
+                                    </Button>
+                                  )}
+                                  <Button
+                                    type="button"
+                                    size="icon"
+                                    variant="ghost"
+                                    aria-label={`Quitar ${doc?.title ?? "archivo"} de la lección`}
+                                    className="h-8 w-8 text-destructive hover:bg-destructive/10"
+                                    onClick={() => upd(splitDocs(lessonDocIds(l).filter((x) => x !== id)))}
+                                  >
+                                    <Trash2 className="h-3.5 w-3.5" />
+                                  </Button>
+                                </div>
+                              );
+                            })}
+                            <div className="flex flex-wrap items-center gap-2">
+                              <select
+                                aria-label="Agregar archivo existente a la lección"
+                                className="h-9 min-w-[200px] flex-1 rounded-lg border border-border bg-card px-2.5 text-xs"
+                                value=""
+                                onChange={(e) => {
+                                  if (e.target.value) upd(splitDocs([...lessonDocIds(l), e.target.value]));
+                                }}
                               >
-                                <Eye className="h-3.5 w-3.5" /> Previsualizar
-                              </Button>
-                            )}
-                            {me?.permissions.has("upload") && (
-                              <label className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-lg border border-primary/30 bg-mint/70 px-3 text-xs font-semibold text-primary hover:bg-mint">
-                                <Upload className="h-3.5 w-3.5" />
-                                {lessonUploadBusy ? "Subiendo…" : "Subir archivo"}
-                                <input
-                                  type="file"
-                                  accept={ACCEPT}
-                                  disabled={lessonUploadBusy}
-                                  className="hidden"
-                                  onChange={(e) => {
-                                    void uploadLessonFile(mi, li, e.target.files?.[0]);
-                                    e.target.value = "";
-                                  }}
-                                />
-                              </label>
-                            )}
+                                <option value="">
+                                  {lessonDocIds(l).length
+                                    ? "Agregar otro archivo existente…"
+                                    : "Sin archivos · elegir uno existente…"}
+                                </option>
+                                {scopedDocs
+                                  .filter((d) => !lessonDocIds(l).includes(d.id))
+                                  .map((d) => (
+                                    <option key={d.id} value={d.id}>
+                                      {d.title}
+                                    </option>
+                                  ))}
+                              </select>
+                              {me?.permissions.has("upload") && (
+                                <label className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-lg border border-primary/30 bg-mint/70 px-3 text-xs font-semibold text-primary hover:bg-mint">
+                                  <Upload className="h-3.5 w-3.5" />
+                                  {lessonUploadBusy ? "Subiendo…" : "Subir archivos"}
+                                  <input
+                                    type="file"
+                                    multiple
+                                    accept={ACCEPT}
+                                    disabled={!!uploadingLessonKey}
+                                    className="hidden"
+                                    onChange={(e) => {
+                                      void uploadLessonFiles(mi, li, [...(e.target.files ?? [])]);
+                                      e.target.value = "";
+                                    }}
+                                  />
+                                </label>
+                              )}
+                            </div>
                           </div>
+
+                          {l.quiz.length === 0 ? (
+                            <Button type="button" size="sm" variant="outline" onClick={() => upd({ quiz: [emptyQuestion()] })}>
+                              <ClipboardCheck className="h-3.5 w-3.5" /> Agregar quiz a esta lección
+                            </Button>
+                          ) : (
+                            <details open className="rounded-xl border border-primary/20 bg-mint/30 p-3">
+                              <summary className="cursor-pointer text-xs font-semibold text-primary">
+                                Quiz de la lección ({l.quiz.length} pregunta{l.quiz.length === 1 ? "" : "s"})
+                              </summary>
+                              <div className="mt-3 space-y-3">
+                                <div className="flex flex-wrap items-center justify-between gap-3">
+                                  <label className="flex items-center gap-2 text-xs font-semibold">
+                                    Puntaje para aprobar (%)
+                                    <input
+                                      type="number"
+                                      min={1}
+                                      max={100}
+                                      className="h-10 w-24 rounded-xl border border-border bg-card px-3 text-sm"
+                                      value={l.quiz_pass_score}
+                                      onChange={(e) => upd({ quiz_pass_score: Number(e.target.value) })}
+                                    />
+                                  </label>
+                                  <span className="text-[11px] text-muted-foreground">
+                                    Intentos ilimitados. La lección se completa al aprobar; no cuenta como evaluación final.
+                                  </span>
+                                </div>
+                                <QuestionList questions={l.quiz} onChange={(quiz) => upd({ quiz })} />
+                                <Button
+                                  type="button"
+                                  size="sm"
+                                  variant="outline"
+                                  onClick={() => upd({ quiz: [...l.quiz, emptyQuestion()] })}
+                                >
+                                  <Plus className="h-3.5 w-3.5" /> Nueva pregunta
+                                </Button>
+                              </div>
+                            </details>
+                          )}
                         </div>
                       );
                     })}
@@ -1213,7 +1318,7 @@ function Editor({ courseId, onDeleted }: { courseId: string; onDeleted: () => vo
                                 ...x,
                                 lessons: [
                                   ...x.lessons,
-                                  { title: "", content: "", document_id: null, video_url: null },
+                                  { title: "", content: "", document_id: null, video_url: null, ...lessonExtras() },
                                 ],
                               }
                             : x,
@@ -1440,7 +1545,7 @@ function Editor({ courseId, onDeleted }: { courseId: string; onDeleted: () => vo
               onClick={() =>
                 setQuestions([
                   ...questions,
-                  { prompt: "", qtype: "single", options: ["", "", ""], correct: [], explanation: "" },
+                  emptyQuestion(),
                 ])
               }
             >
@@ -1457,139 +1562,7 @@ function Editor({ courseId, onDeleted }: { courseId: string; onDeleted: () => vo
             />
           )}
 
-          <div className="space-y-3">
-            {questions.map((q, qi) => {
-              const upd = (patch: Partial<Q>) =>
-                setQuestions(questions.map((x, i) => (i === qi ? { ...x, ...patch } : x)));
-              return (
-                <div key={qi} className="rounded-xl border border-border bg-band/50 p-4">
-                  <div className="mb-2 flex items-center justify-between gap-2">
-                    <span className="rounded-full bg-primary/10 px-2.5 py-0.5 font-mono-ui text-[11px] font-semibold text-primary">
-                      Pregunta #{qi + 1}
-                    </span>
-                    <div className="flex items-center gap-1">
-                      <Button
-                        size="icon"
-                        variant="ghost"
-                        className="h-7 w-7"
-                        disabled={qi === 0}
-                        onClick={() => moveQuestion(qi, -1)}
-                        aria-label="Subir pregunta"
-                      >
-                        <ArrowUp className="h-3.5 w-3.5" />
-                      </Button>
-                      <Button
-                        size="icon"
-                        variant="ghost"
-                        className="h-7 w-7"
-                        disabled={qi === questions.length - 1}
-                        onClick={() => moveQuestion(qi, 1)}
-                        aria-label="Bajar pregunta"
-                      >
-                        <ArrowDown className="h-3.5 w-3.5" />
-                      </Button>
-                      <Button
-                        size="icon"
-                        variant="ghost"
-                        className="h-7 w-7 text-destructive hover:bg-destructive/10"
-                        onClick={() => setQuestions(questions.filter((_, i) => i !== qi))}
-                        aria-label="Eliminar pregunta"
-                      >
-                        <Trash2 className="h-3.5 w-3.5" />
-                      </Button>
-                    </div>
-                  </div>
-                  <div className="flex flex-wrap gap-2">
-                    <input
-                      className={`${input} flex-1 bg-card`}
-                      value={q.prompt}
-                      onChange={(e) => upd({ prompt: e.target.value })}
-                      placeholder="Escribe el enunciado de la pregunta…"
-                    />
-                    <select
-                      className="h-10 rounded-xl border border-border bg-card px-3 text-xs font-medium"
-                      value={q.qtype}
-                      onChange={(e) => {
-                        const t = e.target.value as Q["qtype"];
-                        upd(
-                          t === "truefalse"
-                            ? { qtype: t, options: ["Verdadero", "Falso"], correct: [] }
-                            : { qtype: t, correct: [] },
-                        );
-                      }}
-                    >
-                      <option value="single">Opción única</option>
-                      <option value="multiple">Opción múltiple</option>
-                      <option value="truefalse">Verdadero/Falso</option>
-                    </select>
-                  </div>
-                  <div className="mt-2.5 space-y-2">
-                    {q.options.map((o, oi) => (
-                      <div key={oi} className="flex items-center gap-2">
-                        <input
-                          type={q.qtype === "multiple" ? "checkbox" : "radio"}
-                          className="h-4 w-4 accent-primary"
-                          checked={q.correct.includes(oi)}
-                          onChange={() =>
-                            upd({
-                              correct:
-                                q.qtype === "multiple"
-                                  ? q.correct.includes(oi)
-                                    ? q.correct.filter((c) => c !== oi)
-                                    : [...q.correct, oi]
-                                  : [oi],
-                            })
-                          }
-                        />
-                        <input
-                          className={`${input} bg-card`}
-                          value={o}
-                          disabled={q.qtype === "truefalse"}
-                          onChange={(e) =>
-                            upd({ options: q.options.map((x, i) => (i === oi ? e.target.value : x)) })
-                          }
-                          placeholder={`Opción ${oi + 1}`}
-                        />
-                        {q.qtype !== "truefalse" && q.options.length > 2 && (
-                          <Button
-                            size="icon"
-                            variant="ghost"
-                            onClick={() =>
-                              upd({
-                                options: q.options.filter((_, i) => i !== oi),
-                                correct: q.correct
-                                  .filter((c) => c !== oi)
-                                  .map((c) => (c > oi ? c - 1 : c)),
-                              })
-                            }
-                            className="h-8 w-8 text-destructive"
-                          >
-                            ×
-                          </Button>
-                        )}
-                      </div>
-                    ))}
-                  </div>
-                  {q.qtype !== "truefalse" && (
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      onClick={() => upd({ options: [...q.options, ""] })}
-                      className="mt-2 text-xs text-primary"
-                    >
-                      + Agregar opción
-                    </Button>
-                  )}
-                  <input
-                    className={`${input} mt-2 bg-card`}
-                    value={q.explanation}
-                    onChange={(e) => upd({ explanation: e.target.value })}
-                    placeholder="Explicación de la respuesta correcta…"
-                  />
-                </div>
-              );
-            })}
-          </div>
+          <QuestionList questions={questions} onChange={setQuestions} />
 
           {me?.permissions.has("generate") && (
             <div className="flex flex-wrap items-end gap-3 rounded-xl border border-primary/20 bg-mint/45 p-4">

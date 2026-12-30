@@ -494,16 +494,19 @@ export type Database = {
       }
       countries: {
         Row: {
+          active: boolean
           code: string
           name: string
           sort: number
         }
         Insert: {
+          active?: boolean
           code: string
           name: string
           sort?: number
         }
         Update: {
+          active?: boolean
           code?: string
           name?: string
           sort?: number
@@ -886,6 +889,138 @@ export type Database = {
           },
         ]
       }
+      lesson_documents: {
+        Row: {
+          document_id: string
+          id: string
+          lesson_id: string
+          position: number
+        }
+        Insert: {
+          document_id: string
+          id?: string
+          lesson_id: string
+          position?: number
+        }
+        Update: {
+          document_id?: string
+          id?: string
+          lesson_id?: string
+          position?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "lesson_documents_document_id_fkey"
+            columns: ["document_id"]
+            isOneToOne: false
+            referencedRelation: "documents"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "lesson_documents_lesson_id_fkey"
+            columns: ["lesson_id"]
+            isOneToOne: false
+            referencedRelation: "lessons"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      lesson_quiz_attempts: {
+        Row: {
+          created_at: string
+          id: string
+          lesson_id: string
+          passed: boolean
+          score: number
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          lesson_id: string
+          passed: boolean
+          score: number
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          lesson_id?: string
+          passed?: boolean
+          score?: number
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "lesson_quiz_attempts_lesson_id_fkey"
+            columns: ["lesson_id"]
+            isOneToOne: false
+            referencedRelation: "lessons"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      lesson_quiz_keys: {
+        Row: {
+          correct: number[]
+          explanation: string
+          question_id: string
+        }
+        Insert: {
+          correct?: number[]
+          explanation?: string
+          question_id: string
+        }
+        Update: {
+          correct?: number[]
+          explanation?: string
+          question_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "lesson_quiz_keys_question_id_fkey"
+            columns: ["question_id"]
+            isOneToOne: true
+            referencedRelation: "lesson_quiz_questions"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      lesson_quiz_questions: {
+        Row: {
+          id: string
+          lesson_id: string
+          options: Json
+          position: number
+          prompt: string
+          qtype: string
+        }
+        Insert: {
+          id?: string
+          lesson_id: string
+          options?: Json
+          position?: number
+          prompt: string
+          qtype?: string
+        }
+        Update: {
+          id?: string
+          lesson_id?: string
+          options?: Json
+          position?: number
+          prompt?: string
+          qtype?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "lesson_quiz_questions_lesson_id_fkey"
+            columns: ["lesson_id"]
+            isOneToOne: false
+            referencedRelation: "lessons"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       lessons: {
         Row: {
           content: string
@@ -893,6 +1028,7 @@ export type Database = {
           id: string
           module_id: string
           position: number
+          quiz_pass_score: number
           title: string
           video_url: string | null
         }
@@ -902,6 +1038,7 @@ export type Database = {
           id?: string
           module_id: string
           position?: number
+          quiz_pass_score?: number
           title: string
           video_url?: string | null
         }
@@ -911,6 +1048,7 @@ export type Database = {
           id?: string
           module_id?: string
           position?: number
+          quiz_pass_score?: number
           title?: string
           video_url?: string | null
         }
@@ -1737,6 +1875,10 @@ export type Database = {
         }
         Returns: string
       }
+      remove_campaign: { Args: { _campaign: string }; Returns: string }
+      remove_country: { Args: { _code: string }; Returns: Json }
+      restore_campaign: { Args: { _campaign: string }; Returns: undefined }
+      submit_lesson_quiz: { Args: { _answers: Json; _lesson: string }; Returns: Json }
       save_course_structure: {
         Args: { _course: string; _modules: Json; _questions: Json }
         Returns: undefined

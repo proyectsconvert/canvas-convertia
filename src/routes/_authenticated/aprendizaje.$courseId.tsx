@@ -25,6 +25,7 @@ import { readDetails } from "@/lib/certificates";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { assessmentState } from "@/lib/assessment-state";
+import { LessonQuiz } from "@/components/campus/LessonQuiz";
 import { EmptyState, PageSkeleton } from "@/components/campus/UiPrimitives";
 
 export const Route = createFileRoute("/_authenticated/aprendizaje/$courseId")({
@@ -64,7 +65,9 @@ function Player() {
         supabase.from("courses").select("*").eq("id", courseId).maybeSingle(),
         supabase
           .from("course_modules")
-          .select("*, lessons(*, documents(title, file_path, mime, external_url, extracted_text))")
+          .select(
+            "*, lessons(*, documents!lessons_document_id_fkey(title, file_path, mime, external_url, extracted_text), lesson_documents(position, documents(title, file_path, mime, external_url, extracted_text)), lesson_quiz_questions(*))",
+          )
           .eq("course_id", courseId)
           .order("position"),
         supabase.from("quiz_questions").select("*").eq("course_id", courseId).order("position"),
@@ -112,7 +115,15 @@ function Player() {
     return data.modules.flatMap((m) =>
       [...m.lessons]
         .sort((a, b) => a.position - b.position)
-        .map((l) => ({ ...l, moduleTitle: m.title })),
+        .map((l) => ({
+          ...l,
+          moduleTitle: m.title,
+          files: [
+            l.documents,
+            ...[...l.lesson_documents].sort((a, b) => a.position - b.position).map((d) => d.documents),
+          ].filter((d) => d !== null),
+          quiz: [...l.lesson_quiz_questions].sort((a, b) => a.position - b.position),
+        })),
     );
   }, [data]);
 
@@ -478,6 +489,9 @@ function Player() {
                               />
                             )}
                             <span className="min-w-0 flex-1 truncate">{l.title}</span>
+                            {l.lesson_quiz_questions.length > 0 && (
+                              <ClipboardCheck className="h-3.5 w-3.5 shrink-0" aria-label="Incluye quiz" />
+                            )}
                           </button>
                         );
                       })}
@@ -518,6 +532,10 @@ function Player() {
                     <span className="inline-flex items-center gap-1.5 rounded-full bg-success-soft px-3.5 py-1.5 text-xs font-semibold text-success">
                       <CheckCircle2 className="h-4 w-4" /> Completada
                     </span>
+                  ) : currentLesson.quiz.length > 0 ? (
+                    <span className="rounded-full bg-warning-soft px-3.5 py-1.5 text-xs font-semibold text-warning-foreground">
+                      Aprueba el quiz para completarla
+                    </span>
                   ) : (
                     <Button size="sm" onClick={() => complete(currentLesson.id)}>
                       <CheckCircle2 className="h-4 w-4" /> Marcar como leída
@@ -544,7 +562,7 @@ function Player() {
                   </div>
                 )}
 
-                {(currentLesson.video_url || currentLesson.documents) && (
+                {(currentLesson.video_url || currentLesson.files.length > 0) && (
                   <div className="mt-5 flex flex-wrap gap-3">
                     {currentLesson.video_url && (
                       <Button
@@ -556,22 +574,31 @@ function Player() {
                         {youtubeId(currentLesson.video_url) ? "Abrir video en pantalla grande" : "Ver video"}
                       </Button>
                     )}
-                    {currentLesson.documents && (
+                    {currentLesson.files.map((file, fi) => (
                       <button
+                        key={fi}
                         type="button"
-                        onClick={() => {
-                          if (currentLesson.documents) openDocument(currentLesson.documents);
-                        }}
+                        onClick={() => openDocument(file)}
                         className="flex items-center gap-3 rounded-xl border border-primary/25 bg-mint/60 px-4 py-3 text-left transition hover:bg-mint"
                       >
                         <FileText className="h-5 w-5 shrink-0 text-primary" />
                         <div>
-                          <div className="text-xs font-semibold text-deep">{currentLesson.documents.title}</div>
+                          <div className="text-xs font-semibold text-deep">{file.title}</div>
                           <small className="text-[11px] text-primary">Abrir material de apoyo en el visor →</small>
                         </div>
                       </button>
-                    )}
+                    ))}
                   </div>
+                )}
+
+                {currentLesson.quiz.length > 0 && (
+                  <LessonQuiz
+                    key={currentLesson.id}
+                    lessonId={currentLesson.id}
+                    passScore={currentLesson.quiz_pass_score}
+                    questions={currentLesson.quiz}
+                    completed={done.has(currentLesson.id)}
+                  />
                 )}
 
                 {/* Lesson Prev/Next Footer */}

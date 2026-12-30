@@ -20,3 +20,8 @@
 - Role permissions resolve as account override (tenant_role_permissions) over the global template; changes only via set_tenant_permission, which blocks self-role edits and granting actions the actor lacks.
 - Assessment UI uses an explicit route grant and separate formal/practice response phases and drafts so unknown access stays closed and practice never submits a formal attempt.
 - Navigation stays network-free: the _authenticated gate reads the local session (getSession, server/RLS verifies tokens), routes start their queries with non-blocking warm() loaders, and the shell preloads allowed tab bundles when idle; never add awaited network calls to beforeLoad.
+- Lesson quizzes live in lesson_quiz_questions/lesson_quiz_keys (keys editor-only) and are graded only by submit_lesson_quiz; passing completes the lesson and a trigger blocks completing it otherwise. The final exam stays in quiz_questions/submit_quiz.
+- A lesson's first file is lessons.document_id and the rest are lesson_documents; both, and lesson quizzes, are written only through save_course_structure (omitted keys are left untouched).
+- Courses with activity can grow (modules, lessons, questions) but answered questions keep their options/key and lessons with progress can't be deleted (guard_learning_history, guard_course_structure).
+- Countries/campaigns are removed via remove_country/remove_campaign: empty ones are deleted, ones with content are archived (active=false) and hidden.
+- Database errors are plain objects: show them with errorMessage() from src/lib/errors.ts, not `instanceof Error`.
